@@ -1,0 +1,231 @@
+/* ============================================================================
+   HALO Design Tokens — v3.1 export
+   Source for Stories 1.6 (Token Foundation) and 1.7 (Vue Component Library).
+   Engineering: import these as TailwindCSS v4 theme variables in packages/ui.
+
+   Conventions
+   -----------
+   --color-*    : semantic + raw colors (light theme on :root, dark via [data-theme="dark"])
+   --space-*    : 4-pt spacing scale (matches Tailwind default 0..12)
+   --radius-*   : border radius scale
+   --font-*     : font family + weight tokens
+   --text-*     : font-size scale (matches Tailwind default with prototype-tested sizes)
+   --shadow-*   : elevation scale (sparse — V3 prototype is mostly flat)
+   --z-*        : layer stack (overlays, sheets, dev cockpit)
+
+   Engineering note: every component in packages/ui that previously had
+   hardcoded hex values must reference these tokens. The DSv2 audit listed
+   23 hardcoded hex values to migrate.
+   ============================================================================ */
+
+:root {
+  /* ----- COLOR · LIGHT THEME (default) ----- */
+
+  /* Surfaces */
+  --color-bg:                 #ffffff;
+  --color-bg-subtle:          #f5f5f5;       /* page background outside the phone frame */
+  --color-surface:            #ffffff;
+  --color-surface-raised:     #fafafa;       /* zinc-50 — empty states, info banners */
+  --color-surface-muted:      #f4f4f5;       /* zinc-100 — hatched backgrounds, cards in standby */
+  --color-surface-inverse:    #000000;       /* dark cards (drops, live hero footer) */
+
+  /* Text */
+  --color-text:               #09090b;       /* zinc-950 — primary copy */
+  --color-text-muted:         #52525b;       /* zinc-600 — secondary copy */
+  --color-text-subtle:        #71717a;       /* zinc-500 — tertiary, captions */
+  --color-text-faint:         #a1a1aa;       /* zinc-400 — chevrons, separators */
+  --color-text-inverse:       #ffffff;       /* on dark surfaces */
+  --color-text-inverse-muted: #d4d4d8;       /* zinc-300 — secondary on dark */
+
+  /* Borders */
+  --color-border:             #000000;       /* HALO uses a strong 1.5px black border on cards */
+  --color-border-muted:       #e4e4e7;       /* zinc-200 — sub-dividers under tabs */
+  --color-border-subtle:      #d4d4d8;       /* zinc-300 — dividers between sections */
+
+  /* Brand & action */
+  --color-primary:            #000000;       /* primary CTAs are black */
+  --color-primary-foreground: #ffffff;
+  --color-accent:             #dc2626;       /* red-600 — LIVE badges, active tab underline */
+  --color-accent-soft:        #fef2f2;       /* red-50 — accent backgrounds */
+  --color-accent-foreground:  #ffffff;
+
+  /* Status */
+  --color-success:            #16a34a;       /* green-600 */
+  --color-success-soft:       #f0fdf4;
+  --color-warning:            #facc15;       /* yellow-400 — verification banner */
+  --color-warning-soft:       #fefce8;
+  --color-danger:             #dc2626;
+  --color-danger-soft:        #fef2f2;
+  --color-info:               #2563eb;
+  --color-info-soft:          #eff6ff;
+
+  /* Sport / persona accents (used on persona avatars + jersey colors) */
+  --color-jersey-blue:        #1d4ed8;
+  --color-jersey-red:         #b91c1c;
+  --color-jersey-yellow:      #ca8a04;
+  --color-jersey-white:       #ffffff;
+  --color-jersey-black:       #000000;
+
+  /* Overlays */
+  --color-overlay-light:      rgba(0, 0, 0, 0.40);
+  --color-overlay-medium:     rgba(0, 0, 0, 0.55);
+  --color-overlay-strong:     rgba(0, 0, 0, 0.85);
+
+  /* ----- SPACING (4-pt grid) ----- */
+  --space-0:    0;
+  --space-0_5:  0.125rem;   /* 2px */
+  --space-1:    0.25rem;    /* 4px */
+  --space-1_5:  0.375rem;   /* 6px */
+  --space-2:    0.5rem;     /* 8px */
+  --space-2_5:  0.625rem;   /* 10px */
+  --space-3:    0.75rem;    /* 12px */
+  --space-4:    1rem;       /* 16px */
+  --space-5:    1.25rem;    /* 20px */
+  --space-6:    1.5rem;     /* 24px */
+  --space-8:    2rem;       /* 32px */
+  --space-10:   2.5rem;     /* 40px */
+  --space-12:   3rem;       /* 48px */
+  --space-16:   4rem;       /* 64px */
+
+  /* ----- BORDER RADIUS ----- */
+  --radius-none: 0;
+  --radius-sm:   0.125rem;  /* 2px */
+  --radius-md:   0.25rem;   /* 4px */
+  --radius-lg:   0.5rem;    /* 8px */
+  --radius-xl:   0.75rem;   /* 12px */
+  --radius-2xl:  1rem;      /* 16px — phone screen corners */
+  --radius-3xl:  1.5rem;    /* 24px */
+  --radius-pill: 9999px;    /* pills, avatars */
+
+  /* ----- BORDERS (width × style × color) ----- */
+  --border-thin:    1px solid var(--color-border);
+  --border-default: 1.5px solid var(--color-border);   /* HALO standard */
+  --border-thick:   2px solid var(--color-border);
+  --border-divider: 1.5px solid var(--color-border-muted);
+
+  /* ----- TYPOGRAPHY ----- */
+  --font-family-base: 'Red Hat Display', -apple-system, BlinkMacSystemFont,
+                      'Segoe UI', Roboto, sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Weights */
+  --font-weight-regular:    400;
+  --font-weight-medium:     500;
+  --font-weight-bold:       700;
+  --font-weight-extra-bold: 800;
+  --font-weight-black:      900;
+
+  /* Sizes (matches prototype-tested values; engineering should align with Tailwind v4 theme) */
+  --text-micro:   0.5625rem;  /* 9px — tiny labels, mono metadata */
+  --text-tiny:    0.625rem;   /* 10px — captions, chevron, jersey numbers */
+  --text-xs:     0.6875rem;   /* 11px — section labels in mono caps */
+  --text-sm:     0.75rem;     /* 12px — body small */
+  --text-base:   0.8125rem;   /* 13px — body, buttons */
+  --text-md:     0.875rem;    /* 14px — primary buttons, card titles */
+  --text-lg:     1rem;        /* 16px — emphasised card title */
+  --text-xl:     1.125rem;    /* 18px — section headlines */
+  --text-2xl:    1.25rem;     /* 20px — page titles */
+  --text-3xl:    1.625rem;    /* 26px — onboarding hero */
+  --text-display: 2.25rem;    /* 36px — countdown, scores */
+  --text-display-lg: 3.75rem; /* 60px — pack reveal moment count */
+
+  /* Letter spacing (used heavily for mono caps in HALO) */
+  --tracking-tight:  -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide:   0.05em;
+  --tracking-wider:  0.08em;
+  --tracking-widest: 0.15em;
+  --tracking-mono-caps: 0.12em;  /* HALO mono-caps default */
+
+  /* Line height */
+  --leading-tight:  1.05;
+  --leading-snug:   1.2;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.6;
+
+  /* ----- SHADOWS (sparse — HALO is a flat design) ----- */
+  --shadow-none:  none;
+  --shadow-sm:    0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md:    0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg:    8px 8px 0 rgba(0, 0, 0, 0.15);  /* phone-frame style: hard offset, no blur */
+  --shadow-glow:  0 0 24px rgba(74, 222, 128, 1); /* used by anim-pack-glow on drop cards */
+
+  /* ----- Z-INDEX ----- */
+  --z-base:     0;
+  --z-dropdown: 20;
+  --z-overlay:  30;
+  --z-modal:    40;
+  --z-toast:    50;
+  --z-devtools: 60;
+
+  /* ----- MOTION ----- */
+  --duration-instant: 100ms;
+  --duration-fast:    180ms;
+  --duration-base:    280ms;
+  --duration-slow:    420ms;
+  --easing-default:   cubic-bezier(0.2, 0.8, 0.2, 1);
+  --easing-spring:    cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ============================================================================
+   DARK THEME — applied via [data-theme="dark"] on :root or any wrapper
+   Note: 11 of 28 color tokens lacked dark variants in V3 audit; this file
+   completes the parity. Engineering should keep this list in sync.
+   ============================================================================ */
+
+[data-theme="dark"] {
+  --color-bg:                 #09090b;
+  --color-bg-subtle:          #18181b;
+  --color-surface:            #18181b;       /* zinc-900 */
+  --color-surface-raised:     #27272a;       /* zinc-800 */
+  --color-surface-muted:      #27272a;
+  --color-surface-inverse:    #ffffff;
+
+  --color-text:               #fafafa;
+  --color-text-muted:         #d4d4d8;
+  --color-text-subtle:        #a1a1aa;
+  --color-text-faint:         #71717a;
+  --color-text-inverse:       #09090b;
+  --color-text-inverse-muted: #52525b;
+
+  --color-border:             #fafafa;
+  --color-border-muted:       #3f3f46;
+  --color-border-subtle:      #27272a;
+
+  --color-primary:            #ffffff;
+  --color-primary-foreground: #000000;
+  --color-accent:             #f87171;       /* red-400 — slightly desaturated for dark */
+  --color-accent-soft:        #2a1010;
+  --color-accent-foreground:  #ffffff;
+
+  --color-success:            #4ade80;
+  --color-success-soft:       #052e16;
+  --color-warning:            #fde047;
+  --color-warning-soft:       #2a2407;
+  --color-danger:             #f87171;
+  --color-danger-soft:        #2a1010;
+  --color-info:               #60a5fa;
+  --color-info-soft:          #0a1929;
+
+  --color-overlay-light:      rgba(0, 0, 0, 0.55);
+  --color-overlay-medium:     rgba(0, 0, 0, 0.70);
+  --color-overlay-strong:     rgba(0, 0, 0, 0.92);
+}
+
+/* ============================================================================
+   USAGE NOTES FOR PHASE 1 ENGINEERING
+   ============================================================================
+   1. TailwindCSS v4 theme: import these in packages/ui as @theme tokens.
+      e.g. tailwind.config: theme.extend.colors.primary = 'var(--color-primary)'.
+   2. The .ltr-lock CSS utility (defined in halo-preview-v3.1.html) keeps
+      player controls + tabular-nums LTR even when the page is RTL.
+   3. The "hatch" texture (background-image: repeating-linear-gradient(...))
+      is a placeholder pattern only. Replace with real video poster thumbs
+      when partner-api integration is live (Story 4.1).
+   4. The 16:9 / 9:14 / 4:5 aspect ratios are codified in this prototype:
+      - 16:9 — full game player, recap card, drop hero
+      - 9:14 — vertical moment thumbnails (memory rule: vertical clip thumbs)
+      - 1:1 — drop card top section in HomePlayer rail
+   5. The "anim-pack-glow" green glow is reserved for drop reveals. Don't
+      reuse for non-drop affordances.
+   ============================================================================ */

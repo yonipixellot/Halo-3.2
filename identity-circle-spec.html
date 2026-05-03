@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IdentityCircle — Following bar variants · Halo design system</title>
+<style>
+  /* ===================== TOKENS (mirror of halo-v3.2-glass.html) ===================== */
+  :root {
+    --canvas-bg:        #FBF8F2;
+    --canvas-bg-soft:   #F5F0E8;
+    --text-primary:     #14141a;
+    --text-secondary:   rgba(20,20,26,0.92);
+    --text-tertiary:    rgba(20,20,26,0.78);
+    --text-muted:       rgba(20,20,26,0.66);
+    --text-faint:       rgba(20,20,26,0.55);
+    --glass-card-bg:        rgba(255,255,255,0.55);
+    --glass-card-border:    rgba(26,26,31,0.10);
+    --glass-card-inset-top: rgba(255,255,255,0.95);
+    --glass-card-shadow:    0 8px 28px -10px rgba(60,40,20,0.10);
+    --glass-strong-bg:      rgba(255,255,255,0.85);
+    --brand-cyan:        #00D6FE;
+    --brand-cyan-text:   #007D96;
+    --brand-cyan-glow:   rgba(0,125,150,0.30);
+    --brand-cyan-soft:   rgba(0,125,150,0.12);
+    --state-live:        #DC2626;
+    --state-live-glow:   rgba(220,38,38,0.55);
+    --state-live-soft:   rgba(220,38,38,0.20);
+    --crest-size:        22px;
+    --crest-border:      var(--canvas-bg);
+  }
+  .dark {
+    --canvas-bg:        #000;
+    --canvas-bg-soft:   #030308;
+    --text-primary:     #fff;
+    --text-secondary:   rgba(255,255,255,0.85);
+    --text-tertiary:    rgba(255,255,255,0.65);
+    --text-muted:       rgba(255,255,255,0.55);
+    --text-faint:       rgba(255,255,255,0.45);
+    --glass-card-bg:        rgba(28,30,40,0.42);
+    --glass-card-border:    rgba(255,255,255,0.10);
+    --glass-card-inset-top: rgba(255,255,255,0.14);
+    --glass-card-shadow:    0 12px 40px -12px rgba(0,0,0,0.55);
+    --glass-strong-bg:      rgba(255,255,255,0.10);
+    --brand-cyan-text:   #00D6FE;
+    --brand-cyan-glow:   rgba(0,214,254,0.50);
+    --brand-cyan-soft:   rgba(0,214,254,0.15);
+  }
+
+  /* ===================== PAGE LAYOUT ===================== */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 56px 56px 96px;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+    background: #ECE6DA;
+    color: #14141a;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  h1 {
+    font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
+    margin: 0 0 8px;
+  }
+  .subtitle {
+    font-size: 14px; color: rgba(20,20,26,0.65); margin: 0 0 48px;
+    max-width: 640px;
+  }
+  .eyebrow {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--brand-cyan-text); margin-bottom: 8px;
+  }
+  h2 {
+    font-size: 22px; font-weight: 700; letter-spacing: -0.015em;
+    margin: 64px 0 4px; padding-top: 32px;
+    border-top: 1px solid rgba(20,20,26,0.10);
+  }
+  h2 .dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #00D6FE; box-shadow: 0 0 8px rgba(0,125,150,0.30);
+    margin-right: 10px; transform: translateY(-3px);
+  }
+  .section-sub {
+    font-size: 13px; color: rgba(20,20,26,0.65); margin: 0 0 32px;
+    max-width: 600px;
+  }
+
+  /* Side-by-side mode panels */
+  .panes {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    margin-bottom: 28px;
+  }
+  .pane {
+    border-radius: 20px; padding: 28px 24px 24px; position: relative;
+  }
+  .pane.light { background: var(--canvas-bg); color: #14141a; }
+  .pane.dark  { background: #000; color: #fff; }
+  .pane-label {
+    position: absolute; top: 12px; right: 14px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(20,20,26,0.45);
+  }
+  .pane.dark .pane-label { color: rgba(255,255,255,0.45); }
+  .pane-row {
+    display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-end;
+  }
+
+  /* ===================== IDENTITY CIRCLE (mirrors live component) ===================== */
+  .ic { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+  .ic-ring {
+    position: relative; width: 64px; height: 64px; border-radius: 50%;
+    background: conic-gradient(from 220deg, #00D6FE, #8458FF, #FF5A9E, #00D6FE);
+    padding: 2.5px;
+  }
+  .ic-ring.live {
+    background: var(--state-live); padding: 3px;
+    animation: ic-live-pulse 2.4s cubic-bezier(.45, 0, .45, 1) infinite;
+  }
+  @keyframes ic-live-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--state-live-glow); }
+    50%      { box-shadow: 0 0 0 4px transparent; }
+  }
+  .ic-core {
+    width: 100%; height: 100%; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; color: var(--text-primary);
+    font-family: -apple-system, 'SF Pro Display', 'Inter', sans-serif;
+    font-weight: 700;
+    background: var(--glass-card-bg);
+    border: 1px solid var(--glass-card-border);
+    box-shadow: inset 0 1px 0 var(--glass-card-inset-top), var(--glass-card-shadow);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+  }
+  .ic-core.team { background: var(--glass-strong-bg); }
+  .ic-core .initial { font-size: 15px; line-height: 1; }
+  .ic-core .jersey { font-size: 17px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .ic-core img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+  /* New dot — top left */
+  .ic-new {
+    position: absolute; top: 0; left: 0;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #00D6FE;
+    box-shadow: 0 0 10px var(--brand-cyan-glow);
+    border: 1.5px solid var(--canvas-bg);
+  }
+  .pane.dark .ic-new { border-color: #000; }
+
+  /* Team crest — bottom right (player kind only). Diagonally balanced
+     with the top-left NEW dot. */
+  .ic-crest {
+    position: absolute; bottom: -2px; right: -2px;
+    width: var(--crest-size); height: var(--crest-size);
+    border-radius: 50%;
+    background: var(--canvas-bg-soft);
+    border: 1.5px solid var(--crest-border);
+    color: var(--text-primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8.5px; font-weight: 800; letter-spacing: 0.02em;
+    box-shadow: inset 0 1px 0 var(--glass-card-inset-top), 0 2px 6px -2px rgba(0,0,0,0.20);
+  }
+  .ic-crest img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+  /* Bottom label */
+  .ic-label {
+    font-size: 10.5px; font-weight: 500; max-width: 68px; text-align: center;
+    line-height: 1.2;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text-secondary);
+  }
+
+  /* LIVE pill (replaces label when team is live) */
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--state-live);
+    border: 1px solid var(--state-live);
+    border-radius: 14px;
+    padding: 2px 6px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 2px 6px -2px var(--state-live-glow);
+  }
+  .live-pill .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 4px rgba(255,255,255,0.95);
+    animation: live-dot-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes live-dot-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.5; transform: scale(0.85); }
+  }
+  .live-pill .text {
+    color: #fff;
+    font-size: 8.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    line-height: 1;
+  }
+
+  /* Mocked images for variants */
+  .mock-photo {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: linear-gradient(135deg, #f8a4c5 0%, #c98ad8 100%);
+  }
+  .mock-photo.athlete2 { background: linear-gradient(135deg, #ffb78f 0%, #d8a06e 100%); }
+
+  /* ===================== ANNOTATIONS ===================== */
+  .annotations {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px; margin-top: 12px;
+  }
+  .annot {
+    background: rgba(255,255,255,0.55);
+    border: 1px solid rgba(20,20,26,0.10);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .annot .name {
+    font-size: 13px; font-weight: 700; color: #14141a; margin-bottom: 4px;
+  }
+  .annot .when {
+    font-size: 12px; color: rgba(20,20,26,0.65); margin-bottom: 10px;
+    line-height: 1.45;
+  }
+  .annot code {
+    display: block; font-family: 'SF Mono', Menlo, monospace; font-size: 10.5px;
+    background: rgba(20,20,26,0.06); border-radius: 6px; padding: 8px 10px;
+    color: #14141a; line-height: 1.5; white-space: pre;
+    overflow-x: auto;
+  }
+
+  /* ===================== PROPS REFERENCE ===================== */
+  .props {
+    background: #14141a; color: #e8e6df;
+    border-radius: 16px; padding: 24px 28px;
+    margin: 64px 0 0;
+    font-family: 'SF Mono', Menlo, monospace; font-size: 12.5px;
+    line-height: 1.65; overflow-x: auto;
+  }
+  .props .h {
+    font-family: -apple-system, 'SF Pro Display', sans-serif;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #00D6FE; margin-bottom: 12px;
+  }
+  .props .key { color: #FFC78F; }
+  .props .str { color: #A8DBA8; }
+  .props .com { color: rgba(232,230,223,0.50); }
+
+  .row-demo {
+    background: var(--canvas-bg);
+    border-radius: 16px;
+    padding: 16px 20px;
+    overflow-x: auto;
+  }
+  .row-demo .stack {
+    display: flex; gap: 22px; align-items: flex-end;
+  }
+</style>
+</head>
+<body>
+
+<div class="eyebrow">Halo · Design system</div>
+<h1>IdentityCircle — Following bar variants</h1>
+<p class="subtitle">
+  Single component, four kinds, one orthogonal LIVE state. Every variant rendered in
+  both light and dark modes. Used in the Following row at the top of Home, and
+  reusable anywhere we need a small avatar with affiliation context.
+</p>
+
+
+<!-- ===================== SELF ===================== -->
+<h2><span class="dot"></span>Self · "You"</h2>
+<p class="section-sub">
+  Always position 1 in the row when persona is <code>player</code>. The user's own circle.
+  No team crest (the user already knows what team they're on). Three avatar fallback states
+  in priority order: profile photo → jersey number → name initial.
+</p>
+
+<div class="panes">
+  <div class="pane light">
+    <span class="pane-label">Light</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core"><div class="mock-photo"></div></div></div>
+        <span class="ic-label">You</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core"><span class="jersey">#7</span></div></div>
+        <span class="ic-label">You</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core"><span class="initial">T</span></div></div>
+        <span class="ic-label">You</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><div class="mock-photo"></div></div>
+          <div class="ic-new"></div>
+        </div>
+        <span class="ic-label">You</span>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <span class="pane-label">Dark</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core"><div class="mock-photo"></div></div></div>
+        <span class="ic-label">You</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core"><span class="jersey">#7</span></div></div>
+        <span class="ic-label">You</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core"><span class="initial">T</span></div></div>
+        <span class="ic-label">You</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><div class="mock-photo"></div></div>
+          <div class="ic-new"></div>
+        </div>
+        <span class="ic-label">You</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="annotations">
+  <div class="annot">
+    <div class="name">Self · with photo</div>
+    <div class="when">User uploaded a profile photo. The image fills the glass core.</div>
+    <code>kind: 'self',
+avatar: { src: '/me.jpg' },
+label: 'You'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Self · jersey fallback</div>
+    <div class="when">No photo, but the user is rostered. Jersey number renders in bold tabular-nums.</div>
+    <code>kind: 'self',
+avatar: { jersey: 7 },
+label: 'You'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Self · initial fallback</div>
+    <div class="when">No photo and no jersey — first-letter of name in display font.</div>
+    <code>kind: 'self',
+avatar: { initial: 'T' },
+label: 'You'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Self · new content</div>
+    <div class="when">New highlights since last visit. Cyan dot top-left with glow + canvas border.</div>
+    <code>kind: 'self',
+avatar: { src: '/me.jpg' },
+isNew: true,
+label: 'You'</code>
+  </div>
+</div>
+
+
+<!-- ===================== TEAM ===================== -->
+<h2><span class="dot"></span>Team · followed teams (incl. LIVE state)</h2>
+<p class="section-sub">
+  Followed teams. Heavier glass core (<code>lg-glass-strong</code>) than self/player to signal
+  "entity, not individual." Logo if available, two-letter initial fallback. Lives in position 2+
+  of the row — live games float to the top of this group via sort.
+</p>
+
+<div class="panes">
+  <div class="pane light">
+    <span class="pane-label">Light</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core team"><span class="initial">EP</span></div></div>
+        <span class="ic-label">Varsity</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core team"><span class="initial">EP</span></div>
+          <div class="ic-new"></div>
+        </div>
+        <span class="ic-label">Varsity</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring live"><div class="ic-core team"><span class="initial">EP</span></div></div>
+        <div class="live-pill"><span class="dot"></span><span class="text">Live</span></div>
+      </div>
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core team"><span class="initial">WC</span></div></div>
+        <span class="ic-label">Hawks</span>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <span class="pane-label">Dark</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core team"><span class="initial">EP</span></div></div>
+        <span class="ic-label">Varsity</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core team"><span class="initial">EP</span></div>
+          <div class="ic-new"></div>
+        </div>
+        <span class="ic-label">Varsity</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring live"><div class="ic-core team"><span class="initial">EP</span></div></div>
+        <div class="live-pill"><span class="dot"></span><span class="text">Live</span></div>
+      </div>
+      <div class="ic">
+        <div class="ic-ring"><div class="ic-core team"><span class="initial">WC</span></div></div>
+        <span class="ic-label">Hawks</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="annotations">
+  <div class="annot">
+    <div class="name">Team · resting</div>
+    <div class="when">Team is followed but no live game in progress. Standard conic ring + initial / logo.</div>
+    <code>kind: 'team',
+avatar: { initial: 'EP' },
+label: 'Varsity'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Team · with new highlights</div>
+    <div class="when">New post-game drops or moments since last visit. Cyan dot top-left.</div>
+    <code>kind: 'team',
+avatar: { initial: 'EP' },
+isNew: true,
+label: 'Varsity'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Team · LIVE</div>
+    <div class="when">Game in progress NOW. Red ring, ember halo (2.4s heartbeat), LIVE pill replaces label. Tap goes straight to the live-game viewer.</div>
+    <code>kind: 'team',
+avatar: { initial: 'EP' },
+label: 'Varsity',
+liveGame: { gameId: 'g1' }</code>
+  </div>
+  <div class="annot">
+    <div class="name">Team · second team</div>
+    <div class="when">Same component, different team. The conic ring stays universal — team identity comes from the initial / logo.</div>
+    <code>kind: 'team',
+avatar: { initial: 'WC' },
+label: 'Hawks'</code>
+  </div>
+</div>
+
+
+<!-- ===================== PLAYER (CLAIMED) ===================== -->
+<h2><span class="dot"></span>Player · claimed (has profile)</h2>
+<p class="section-sub">
+  A followed player who has claimed their profile. Includes a small attached
+  team-crest sub-circle at top-right (22px) so you can see at a glance who
+  they play for. Photo if uploaded, name initial fallback.
+</p>
+
+<div class="panes">
+  <div class="pane light">
+    <span class="pane-label">Light</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><div class="mock-photo"></div></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Sarah</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="initial">D</span></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Dylan</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><div class="mock-photo athlete2"></div></div>
+          <div class="ic-new"></div>
+          <div class="ic-crest">WC</div>
+        </div>
+        <span class="ic-label">Marcus</span>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <span class="pane-label">Dark</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><div class="mock-photo"></div></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Sarah</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="initial">D</span></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Dylan</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><div class="mock-photo athlete2"></div></div>
+          <div class="ic-new"></div>
+          <div class="ic-crest">WC</div>
+        </div>
+        <span class="ic-label">Marcus</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="annotations">
+  <div class="annot">
+    <div class="name">Player claimed · with photo + crest</div>
+    <div class="when">Most common state. Photo in main circle, team crest top-right, first name as label.</div>
+    <code>kind: 'player',
+isClaimed: true,
+avatar: { src: '/sarah.jpg' },
+team: { initial: 'EP' },
+label: 'Sarah'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Player claimed · initial fallback</div>
+    <div class="when">No photo uploaded yet. First-letter initial in main circle, crest stays.</div>
+    <code>kind: 'player',
+isClaimed: true,
+avatar: { initial: 'D' },
+team: { initial: 'EP' },
+label: 'Dylan'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Player claimed · new + rival team</div>
+    <div class="when">Player on a different followed team (Hawks). Crest reflects that team. NEW dot top-left, crest top-right — no collision.</div>
+    <code>kind: 'player',
+isClaimed: true,
+avatar: { src: '/marcus.jpg' },
+team: { initial: 'WC' },
+isNew: true,
+label: 'Marcus'</code>
+  </div>
+</div>
+
+
+<!-- ===================== PLAYER (UNCLAIMED) ===================== -->
+<h2><span class="dot"></span>Player · unclaimed (no profile yet)</h2>
+<p class="section-sub">
+  A player you've followed by jersey, but they haven't joined Halo yet. Jersey number renders large
+  inside the main circle (instead of name initial), label reads "Player #N" — implicitly invites
+  them to claim if they ever land on the app. Tap behavior is identical to claimed (open highlights).
+</p>
+
+<div class="panes">
+  <div class="pane light">
+    <span class="pane-label">Light</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="jersey">#12</span></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Player #12</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="jersey">#23</span></div>
+          <div class="ic-new"></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Player #23</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="jersey">#7</span></div>
+          <div class="ic-crest">WC</div>
+        </div>
+        <span class="ic-label">Player #7</span>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <span class="pane-label">Dark</span>
+    <div class="pane-row">
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="jersey">#12</span></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Player #12</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="jersey">#23</span></div>
+          <div class="ic-new"></div>
+          <div class="ic-crest">EP</div>
+        </div>
+        <span class="ic-label">Player #23</span>
+      </div>
+      <div class="ic">
+        <div class="ic-ring">
+          <div class="ic-core"><span class="jersey">#7</span></div>
+          <div class="ic-crest">WC</div>
+        </div>
+        <span class="ic-label">Player #7</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="annotations">
+  <div class="annot">
+    <div class="name">Unclaimed player · jersey + crest</div>
+    <div class="when">Default unclaimed state. Bold jersey number replaces avatar; label reads "Player #N".</div>
+    <code>kind: 'player',
+isClaimed: false,
+avatar: { jersey: 12 },
+team: { initial: 'EP' },
+label: 'Player #12'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Unclaimed · with new highlights</div>
+    <div class="when">Coach uploaded fresh moments tagged with this jersey. NEW dot signals it.</div>
+    <code>kind: 'player',
+isClaimed: false,
+avatar: { jersey: 23 },
+team: { initial: 'EP' },
+isNew: true,
+label: 'Player #23'</code>
+  </div>
+  <div class="annot">
+    <div class="name">Unclaimed · rival team player</div>
+    <div class="when">Followed an opposing player by their jersey. Crest reflects their team (Hawks here).</div>
+    <code>kind: 'player',
+isClaimed: false,
+avatar: { jersey: 7 },
+team: { initial: 'WC' },
+label: 'Player #7'</code>
+  </div>
+</div>
+
+
+<!-- ===================== ROW IN CONTEXT ===================== -->
+<h2><span class="dot"></span>Row in context — sort order</h2>
+<p class="section-sub">
+  Locked sort: YOU first (always), then followed teams (LIVE first within group), then followed
+  players (claimed first, unclaimed last). Below: a real row showing every variant in their
+  proper sequence.
+</p>
+
+<div class="row-demo">
+  <div class="stack">
+    <div class="ic">
+      <div class="ic-ring"><div class="ic-core"><div class="mock-photo"></div></div></div>
+      <span class="ic-label">You</span>
+    </div>
+    <div class="ic">
+      <div class="ic-ring live"><div class="ic-core team"><span class="initial">EP</span></div></div>
+      <div class="live-pill"><span class="dot"></span><span class="text">Live</span></div>
+    </div>
+    <div class="ic">
+      <div class="ic-ring"><div class="ic-core team"><span class="initial">WC</span></div></div>
+      <span class="ic-label">Hawks</span>
+    </div>
+    <div class="ic">
+      <div class="ic-ring">
+        <div class="ic-core"><div class="mock-photo"></div></div>
+        <div class="ic-new"></div>
+        <div class="ic-crest">EP</div>
+      </div>
+      <span class="ic-label">Sarah</span>
+    </div>
+    <div class="ic">
+      <div class="ic-ring">
+        <div class="ic-core"><span class="initial">D</span></div>
+        <div class="ic-crest">EP</div>
+      </div>
+      <span class="ic-label">Dylan</span>
+    </div>
+    <div class="ic">
+      <div class="ic-ring">
+        <div class="ic-core"><span class="jersey">#12</span></div>
+        <div class="ic-crest">EP</div>
+      </div>
+      <span class="ic-label">Player #12</span>
+    </div>
+    <div class="ic">
+      <div class="ic-ring">
+        <div class="ic-core"><span class="jersey">#7</span></div>
+        <div class="ic-crest">WC</div>
+      </div>
+      <span class="ic-label">Player #7</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===================== PROPS REFERENCE ===================== -->
+<div class="props">
+  <div class="h">Props reference</div>
+<span class="com">// One component, one props shape, every variant.</span>
+<span class="com">// Optional fields decide what renders — no per-variant component.</span>
+
+{
+  <span class="key">kind</span>:      <span class="str">'self' | 'team' | 'player'</span>,
+
+  <span class="com">// Inside the main circle. Fallback chain: src → jersey → initial.</span>
+  <span class="key">avatar</span>:    { <span class="key">src</span>?: <span class="str">string</span>, <span class="key">initial</span>?: <span class="str">string</span>, <span class="key">jersey</span>?: <span class="str">number</span> },
+
+  <span class="com">// Player kind only — the small attached team-crest top-right (22px).</span>
+  <span class="key">team</span>:      { <span class="key">initial</span>: <span class="str">string</span>, <span class="key">src</span>?: <span class="str">string</span> },
+
+  <span class="key">label</span>:     <span class="str">string</span>,                       <span class="com">// "You" / "Varsity" / "Sarah" / "Player #12"</span>
+  <span class="key">isClaimed</span>: <span class="str">boolean</span>,                      <span class="com">// player kind only — false = render jersey instead of initial</span>
+  <span class="key">isNew</span>:     <span class="str">boolean</span>,                      <span class="com">// cyan dot, top-left. Suppressed when LIVE.</span>
+
+  <span class="com">// Team kind only. Presence triggers red ring + ember halo + LIVE pill,</span>
+  <span class="com">// AND short-circuits the tap to dispatch PUSH live-game with this gameId.</span>
+  <span class="key">liveGame</span>:  { <span class="key">gameId</span>: <span class="str">string</span> },
+
+  <span class="key">onClick</span>:   <span class="str">() => void</span>                   <span class="com">// fires unless liveGame override takes over</span>
+}
+
+<span class="com">// Sort order in HighlightCircles (locked):</span>
+<span class="com">//   [YOU position 1] · [followed teams: LIVE first within group] · [players: claimed → unclaimed]</span>
+
+<span class="com">// Live-pulse animation suppressed when .glass-app[data-on-watch="true"]</span>
+<span class="com">// (user is already in the live-game viewer — no urgency to re-direct attention)</span>
+</div>
+
+</body>
+</html>

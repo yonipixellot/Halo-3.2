@@ -1,0 +1,42 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local agent state
+.claude/
+
+# Old prototype lineage — kept on disk, kept out of v3.2 repo.
+# v1/v2/v3 source lives in earlier repos (halo, Halo-3.1, etc.).
+halo-app.jsx
+halo-app-v2.jsx
+halo-app-v3.jsx
+halo-preview.html
+halo-preview-v2.html
+halo-preview-v3.html
+halo-preview-v3.1.html
+halo-preview-v3.2.html
+halo-v3.1-*.html
+halo-watch-hifi.html
+index-v2-backup.html
+
+# Research / audit notes that aren't part of the working v3.2
+AUDIT_REPORT.md
+netflix-design.md
+
+# Skill bundles (live elsewhere, not part of the prototype repo)
+src/
+
+# Scratch / archived folders kept on disk for reference
+ui test/
+unused/
+
+# Logs
+*.log
