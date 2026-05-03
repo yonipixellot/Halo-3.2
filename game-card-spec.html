@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameCard — Morphing card states · Halo design system</title>
+<style>
+  /* ===================== TOKENS (mirror of halo-v3.2-glass.html) ===================== */
+  :root {
+    --canvas-bg:        #FBF8F2;
+    --canvas-bg-soft:   #F5F0E8;
+    --text-primary:     #14141a;
+    --text-secondary:   rgba(20,20,26,0.92);
+    --text-tertiary:    rgba(20,20,26,0.78);
+    --text-muted:       rgba(20,20,26,0.66);
+    --text-faint:       rgba(20,20,26,0.55);
+    --hairline:         rgba(26,26,31,0.10);
+    --hairline-strong:  rgba(26,26,31,0.18);
+    --hatch-grain:      rgba(26,26,31,0.04);
+    --glass-card-bg:        rgba(255,255,255,0.55);
+    --glass-card-border:    rgba(26,26,31,0.10);
+    --glass-card-inset-top: rgba(255,255,255,0.95);
+    --glass-card-shadow:    0 8px 28px -10px rgba(60,40,20,0.10);
+    --glass-strong-bg:      rgba(255,255,255,0.85);
+    --card-base-soft-top:   rgba(255,255,255,0.55);
+    --card-base-soft-bot:   rgba(248,243,236,0.55);
+    --brand-cyan:        #00D6FE;
+    --brand-cyan-text:   #007D96;
+    --brand-cyan-glow:   rgba(0,125,150,0.30);
+    --brand-cyan-soft:   rgba(0,125,150,0.12);
+    --brand-cyan-border: rgba(0,125,150,0.30);
+    --state-live:        #DC2626;
+    --state-live-glow:   rgba(220,38,38,0.55);
+    --state-live-soft:   rgba(220,38,38,0.20);
+  }
+  .dark {
+    --canvas-bg:        #000;
+    --canvas-bg-soft:   #030308;
+    --text-primary:     #fff;
+    --text-secondary:   rgba(255,255,255,0.85);
+    --text-tertiary:    rgba(255,255,255,0.65);
+    --text-muted:       rgba(255,255,255,0.55);
+    --text-faint:       rgba(255,255,255,0.45);
+    --hairline:         rgba(255,255,255,0.08);
+    --hairline-strong:  rgba(255,255,255,0.14);
+    --hatch-grain:      rgba(255,255,255,0.06);
+    --glass-card-bg:        rgba(28,30,40,0.42);
+    --glass-card-border:    rgba(255,255,255,0.10);
+    --glass-card-inset-top: rgba(255,255,255,0.14);
+    --glass-card-shadow:    0 12px 40px -12px rgba(0,0,0,0.55);
+    --glass-strong-bg:      rgba(255,255,255,0.10);
+    --card-base-soft-top:   rgba(20,22,30,0.55);
+    --card-base-soft-bot:   rgba(10,12,18,0.55);
+    --brand-cyan-text:   #00D6FE;
+    --brand-cyan-glow:   rgba(0,214,254,0.50);
+    --brand-cyan-soft:   rgba(0,214,254,0.15);
+    --brand-cyan-border: rgba(0,214,254,0.30);
+  }
+
+  /* ===================== PAGE LAYOUT ===================== */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 56px 56px 96px;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+    background: #ECE6DA;
+    color: #14141a;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  h1 {
+    font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
+    margin: 0 0 8px;
+  }
+  .subtitle {
+    font-size: 14px; color: rgba(20,20,26,0.65); margin: 0 0 48px;
+    max-width: 720px;
+  }
+  .eyebrow {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #007D96; margin-bottom: 8px;
+  }
+  h2 {
+    font-size: 22px; font-weight: 700; letter-spacing: -0.015em;
+    margin: 64px 0 4px; padding-top: 32px;
+    border-top: 1px solid rgba(20,20,26,0.10);
+  }
+  h2 .dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #00D6FE; box-shadow: 0 0 8px rgba(0,125,150,0.30);
+    margin-right: 10px; transform: translateY(-3px);
+  }
+  h2 + .description { font-size: 14px; color: rgba(20,20,26,0.65); margin: 8px 0 32px; max-width: 720px; }
+
+  /* Side-by-side panes (light + dark canvas) */
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+  .pane {
+    border-radius: 24px; padding: 28px 24px; position: relative; overflow: hidden;
+  }
+  .pane.light { background: #FBF8F2; box-shadow: 0 0 0 1px rgba(20,20,26,0.06); }
+  .pane.dark  { background: #000;     box-shadow: 0 0 0 1px rgba(255,255,255,0.06); }
+  .pane-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .pane.light .pane-label { color: rgba(20,20,26,0.55); }
+  .pane.dark  .pane-label { color: rgba(255,255,255,0.55); }
+
+  /* Card mockup container */
+  .card-host { width: 100%; max-width: 360px; margin: 0 auto; }
+
+  /* ===================== CARD COMMON ===================== */
+  .gc {
+    position: relative; overflow: hidden;
+    border-radius: 18px; border: 1px solid var(--glass-card-border);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    box-shadow: inset 0 1px 0 var(--glass-card-inset-top), var(--glass-card-shadow);
+  }
+  .gc-head {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .gc-head .left { display: flex; align-items: center; gap: 8px; }
+  .pulse-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #00D6FE;
+    box-shadow: 0 0 8px rgba(0,214,254,0.7);
+  }
+  .pulse-dot.red { background: #DC2626; box-shadow: 0 0 6px rgba(255,255,255,0.95); }
+  .eyebrow-cyan {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--brand-cyan-text);
+  }
+  .eyebrow-muted {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .gc-body {
+    position: relative; z-index: 10;
+    padding: 16px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+  }
+  .gc-team-name {
+    font-size: 15px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1;
+    color: var(--text-primary);
+  }
+  .gc-vs {
+    font-size: 11.5px; margin-top: 2px; color: var(--text-secondary);
+  }
+  .gc-score {
+    font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+    color: var(--text-primary);
+  }
+  .gc-score .sep { color: var(--text-faint); margin: 0 8px; }
+
+  /* ===================== STATE: LIVE ===================== */
+  .gc-live {
+    background:
+      linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%);
+  }
+  .gc-live .live-amp {
+    position: absolute; inset: 0; z-index: 1; border-radius: inherit; overflow: hidden;
+    pointer-events: none;
+  }
+  .pane.light .gc-live .live-amp {
+    background: radial-gradient(ellipse 38% 65% at 14% 30%, rgba(220,38,38,0.18) 0%, transparent 65%);
+    mix-blend-mode: multiply;
+  }
+  .pane.light .gc-live .live-amp::after {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 50% 80% at 88% 75%, rgba(220,38,38,0.18) 0%, transparent 70%);
+  }
+  .pane.dark .gc-live .live-amp {
+    background:
+      radial-gradient(ellipse 55% 80% at 18% 30%, rgba(220,38,38,0.30) 0%, transparent 55%),
+      radial-gradient(ellipse 40% 60% at 92% 8%, rgba(180,30,30,0.14) 0%, transparent 60%);
+    mix-blend-mode: screen;
+  }
+  .pane.dark .gc-live .live-amp::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px;
+    background: linear-gradient(180deg, rgba(220,38,38,0.50) 0%, rgba(220,38,38,0.18) 30%, transparent 100%);
+    box-shadow: 0 0 12px 0 rgba(220,38,38,0.40);
+    border-radius: 18px 18px 0 0;
+  }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #DC2626; padding: 4px 8px; border-radius: 6px;
+  }
+  .pane.light .live-pill {
+    box-shadow: 0 2px 10px -2px rgba(220,38,38,0.45), 0 0 0 1px rgba(220,38,38,0.18), inset 0 1px 0 rgba(255,255,255,0.30);
+  }
+  .pane.dark .live-pill {
+    box-shadow: 0 0 14px -2px rgba(220,38,38,0.60), 0 0 4px 0 rgba(220,38,38,0.45), inset 0 1px 0 rgba(255,255,255,0.18);
+  }
+  .live-pill span {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #fff; line-height: 1;
+  }
+  .live-clock { font-size: 10px; color: var(--text-tertiary); margin-right: 8px; }
+  .live-period {
+    background: var(--glass-strong-bg);
+    padding: 2px 8px; border-radius: 6px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+    color: var(--text-primary); line-height: 1;
+  }
+
+  /* ===================== STATE: PRE-GAME ===================== */
+  .gc-pre {
+    padding: 16px;
+    background:
+      radial-gradient(ellipse 60% 70% at 18% 28%, rgba(0,214,254,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 70% at 88% 78%, rgba(132,88,255,0.10) 0%, transparent 60%),
+      linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%);
+    box-shadow: inset 0 1px 0 var(--glass-card-inset-top), var(--glass-card-shadow), 0 0 20px -8px rgba(0,214,254,0.18);
+  }
+  .gc-pre .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .gc-pre .header .right { font-size: 10.5px; color: var(--text-tertiary); }
+  .gc-pre .venue { font-size: 11px; margin-top: 4px; color: var(--text-tertiary); }
+  .gc-pre .countdown {
+    font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+    color: var(--text-primary); margin-top: 16px;
+  }
+  .gc-pre .until { font-size: 11px; color: var(--text-tertiary); margin-left: 8px; }
+  .gc-pre .progress {
+    height: 3px; margin-top: 12px; border-radius: 999px; overflow: hidden;
+    background: var(--hairline-strong);
+  }
+  .gc-pre .progress-fill { height: 100%; width: 35%; background: #00D6FE; box-shadow: 0 0 8px rgba(0,214,254,0.5); border-radius: 999px; }
+  .jp { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--hairline-strong); }
+  .jp-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brand-cyan-text); margin-bottom: 10px; }
+  .jp-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .jp-swatch {
+    width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0;
+    background: #fff; border: 1px solid var(--hairline-strong);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 10px -4px rgba(0,0,0,0.40);
+  }
+  .jp-text { flex: 1; font-size: 12.5px; line-height: 1.35; color: var(--text-secondary); }
+  .jp-text strong { color: var(--text-primary); }
+  .jp-ctas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .jp-cta {
+    padding: 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; text-align: center;
+  }
+  .jp-cta.primary {
+    background: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.55));
+    color: var(--text-primary);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 4px 14px -6px rgba(0,0,0,0.20);
+    border: 1px solid var(--brand-cyan-border);
+  }
+  .pane.dark .jp-cta.primary {
+    background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.04));
+    color: #fff;
+  }
+  .jp-cta.secondary {
+    background: var(--glass-card-bg); border: 1px solid var(--hairline-strong);
+    color: var(--text-primary);
+  }
+
+  /* ===================== STATE: JUST-ENDED ===================== */
+  .gc-ended {
+    background:
+      radial-gradient(ellipse 50% 70% at 22% 28%, rgba(0,214,254,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 70% at 80% 78%, rgba(255,170,90,0.08) 0%, transparent 60%),
+      linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%);
+  }
+  .prep-card {
+    margin: 0 16px 16px; padding: 12px;
+    border-radius: 8px; display: flex; align-items: center; gap: 12px;
+    background: var(--glass-card-bg);
+    border: 1px solid var(--brand-cyan-border);
+    box-shadow: inset 0 1px 0 var(--glass-card-inset-top), 0 4px 14px -6px rgba(0,214,254,0.25);
+  }
+  .prep-badge {
+    position: relative; width: 48px; height: 48px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .prep-spinner {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0deg 240deg, rgba(0,214,254,0.85) 320deg, rgba(0,214,254,0.95) 340deg, transparent 360deg);
+    -webkit-mask: radial-gradient(circle, transparent 14px, black 15px);
+    mask: radial-gradient(circle, transparent 14px, black 15px);
+  }
+  .prep-center {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--glass-strong-bg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 0 12px -2px rgba(0,214,254,0.45);
+  }
+  .prep-text { flex: 1; }
+  .prep-text .title { font-size: 12.5px; font-weight: 600; line-height: 1.1; color: var(--text-primary); }
+  .prep-text .sub { font-size: 10.5px; margin-top: 2px; color: var(--text-tertiary); }
+  .prep-text .bar { height: 3px; margin-top: 6px; border-radius: 999px; overflow: hidden; background: var(--hairline-strong); }
+  .prep-text .bar-fill { height: 100%; width: 78%; background: #00D6FE; box-shadow: 0 0 10px rgba(0,214,254,0.65); border-radius: 999px; }
+
+  /* ===================== STATE: READY ===================== */
+  .gc-ready {
+    background:
+      radial-gradient(ellipse 60% 70% at 22% 28%, rgba(0,214,254,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 70% at 80% 78%, rgba(132,88,255,0.10) 0%, transparent 60%),
+      linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%);
+    border: 1px solid var(--brand-cyan-border);
+    box-shadow: inset 0 1px 0 var(--glass-card-inset-top), var(--glass-card-shadow), 0 0 36px -4px rgba(0,214,254,0.40);
+  }
+  .ready-tap {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--brand-cyan-text);
+  }
+  .ready-score-row { display: flex; align-items: center; gap: 8px; }
+  .ready-margin {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 6px;
+    background: var(--brand-cyan-soft); border: 1px solid var(--brand-cyan-border); color: var(--brand-cyan-text);
+  }
+  .ready-stack {
+    margin: 0 16px 16px; position: relative; height: 100px;
+  }
+  .ready-stack-card {
+    position: absolute; border-radius: 8px;
+  }
+  .ready-stack-card.back {
+    inset: 12px 48px auto 48px; height: 80px;
+    background: var(--glass-card-bg); border: 1px solid var(--glass-card-border);
+    transform: rotate(-5deg);
+  }
+  .ready-stack-card.mid {
+    inset: 6px 32px auto 32px; height: 90px;
+    background: var(--glass-card-bg); border: 1px solid var(--glass-card-border);
+    transform: rotate(-2deg);
+  }
+  .ready-stack-card.front {
+    inset: 0 16px auto 16px; height: 100px;
+    background: var(--glass-strong-bg); border: 1px solid var(--glass-card-border);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 8px 24px -8px rgba(0,214,254,0.35);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  }
+  .ready-stack-num { font-size: 26px; font-weight: 700; line-height: 1; color: var(--text-primary); }
+  .ready-stack-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); margin-top: 4px; display: block; }
+  .ready-stack-stat {
+    font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+    color: var(--brand-cyan-text); text-shadow: 0 0 12px rgba(0,214,254,0.45);
+  }
+
+  /* ===================== STATE: NEXT-GAME TEASER ===================== */
+  .gc-teaser {
+    background:
+      linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%);
+  }
+  .teaser-head { padding: 16px 16px 8px; display: flex; align-items: center; justify-content: space-between; }
+  .teaser-link { font-size: 10px; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-tertiary); }
+  .teaser-quote {
+    padding: 0 16px 16px; display: flex; gap: 12px; align-items: flex-start;
+  }
+  .teaser-quote .quote {
+    flex: 1; font-size: 20px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em;
+    color: var(--text-primary); margin-bottom: 6px;
+  }
+  .teaser-quote .body { font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+  .teaser-stat {
+    flex-shrink: 0; min-width: 72px; padding: 10px 12px; border-radius: 6px; text-align: center;
+    background: var(--glass-strong-bg);
+  }
+  .teaser-stat .v { font-size: 24px; font-weight: 700; line-height: 1; color: var(--brand-cyan-text); text-shadow: 0 0 12px rgba(0,214,254,0.40); display: block; }
+  .teaser-stat .l { font-size: 8px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-tertiary); margin-top: 8px; display: block; }
+  .teaser-more {
+    margin: 0 16px 12px; padding-top: 10px; display: flex; align-items: center; justify-content: space-between;
+    border-top: 1px dashed var(--hairline-strong);
+    font-size: 10.5px; font-weight: 600; color: var(--brand-cyan-text);
+  }
+  .teaser-next {
+    padding: 14px;
+    border-top: 1px solid var(--glass-card-border);
+    background:
+      radial-gradient(ellipse 70% 80% at 20% 50%, rgba(0,214,254,0.08) 0%, transparent 60%),
+      var(--hatch-grain);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .teaser-next .ng-eyebrow { font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-primary); }
+  .teaser-next .ng-chip {
+    background: var(--glass-strong-bg); padding: 2px 8px; border-radius: 6px;
+    font-size: 8.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--text-primary); margin-left: 8px; line-height: 1;
+  }
+  .teaser-next .ng-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; margin-top: 4px; color: var(--text-primary); }
+  .teaser-next .ng-time { font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; color: var(--text-primary); text-align: right; }
+  .teaser-next .ng-venue { font-size: 9.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); margin-top: 4px; text-align: right; }
+  /* Off-season variant */
+  .teaser-off {
+    padding: 14px;
+    border-top: 1px solid var(--glass-card-border);
+    background: var(--hatch-grain);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .teaser-off .ng-eyebrow { font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-tertiary); }
+  .teaser-off .ng-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; margin-top: 4px; color: var(--text-secondary); }
+  .teaser-off .ng-side { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); }
+
+  /* ===================== JOURNEY DIAGRAM ===================== */
+  .journey {
+    margin-top: 24px; padding: 28px;
+    background: #fff; border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(20,20,26,0.06);
+  }
+  .journey-row {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+    align-items: center;
+  }
+  .journey-step {
+    background: #FBF8F2; border: 1px solid rgba(20,20,26,0.10);
+    border-radius: 10px; padding: 14px; text-align: center;
+  }
+  .journey-step .icon {
+    width: 32px; height: 32px; margin: 0 auto 8px; border-radius: 50%;
+    background: rgba(0,125,150,0.12); border: 1px solid rgba(0,125,150,0.30);
+    display: flex; align-items: center; justify-content: center;
+    color: #007D96;
+  }
+  .journey-step .icon.red { background: rgba(220,38,38,0.10); border-color: rgba(220,38,38,0.30); color: #DC2626; }
+  .journey-step .name { font-size: 12px; font-weight: 700; letter-spacing: -0.01em; color: #14141a; }
+  .journey-step .when { font-size: 10px; color: rgba(20,20,26,0.55); margin-top: 4px; line-height: 1.3; }
+
+  /* ===================== ANNOTATIONS TABLE ===================== */
+  .anno {
+    margin-top: 24px; padding: 28px;
+    background: #fff; border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(20,20,26,0.06);
+  }
+  .anno table { width: 100%; border-collapse: collapse; }
+  .anno th, .anno td {
+    text-align: left; padding: 10px 14px;
+    border-bottom: 1px solid rgba(20,20,26,0.08);
+    font-size: 13px; vertical-align: top;
+  }
+  .anno th { font-weight: 700; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(20,20,26,0.55); background: #FBF8F2; }
+  .anno td code { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; background: rgba(20,20,26,0.04); padding: 1px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="eyebrow">Halo · Design system</div>
+<h1>GameCard — Morphing card states</h1>
+<p class="subtitle">
+  The GameCard is a single component that morphs through 5 states based on the user's
+  relationship with their team's calendar. It's the persistent "where am I in the cycle"
+  anchor at the top of Home — the rest of the feed is contextual, but this card is always
+  there. Each state has its own treatment but shares the Liquid Glass language.
+</p>
+
+<h2><span class="dot"></span>The journey</h2>
+<p class="description">
+  Every state transitions naturally to the next. The orchestrator picks one based on game
+  status. Out of frame: <code>gameStateOverride</code> in the dev sidebar lets you jump
+  to any state.
+</p>
+<div class="journey">
+  <div class="journey-row">
+    <div class="journey-step">
+      <div class="icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg></div>
+      <div class="name">NextGameTeaser</div>
+      <div class="when">Off day · between games</div>
+    </div>
+    <div class="journey-step">
+      <div class="icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><circle cx="10" cy="6" r="3"/></svg></div>
+      <div class="name">GameCardPre</div>
+      <div class="when">Game day · before tipoff</div>
+    </div>
+    <div class="journey-step">
+      <div class="icon red"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="3"/><circle cx="10" cy="10" r="7"/></svg></div>
+      <div class="name">GameCardLive</div>
+      <div class="when">In-game · live broadcast</div>
+    </div>
+    <div class="journey-step">
+      <div class="icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7l4 4 10-8"/><path d="M17 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h8"/></svg></div>
+      <div class="name">GameCardJustEnded</div>
+      <div class="when">Final whistle · drop building</div>
+    </div>
+    <div class="journey-step">
+      <div class="icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="6" width="12" height="10" rx="1"/><path d="M7 6V4h6v2"/></svg></div>
+      <div class="name">GameCardReady</div>
+      <div class="when">Drop assembled · waiting</div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== STATE: PRE-GAME =================== -->
+<h2><span class="dot"></span>Pre-game</h2>
+<p class="description">
+  Game day is on the horizon. Big countdown anchors the card; the JerseyPicker conversation
+  underneath asks the user to confirm their kit so the system can tag moments. As the
+  countdown drops below 10 minutes, the card flips to <code>STARTING SOON</code> with
+  a doubled cyan glow.
+</p>
+<div class="panes">
+  <div class="pane light">
+    <div class="pane-label">Light · Cream canvas</div>
+    <div class="card-host">
+      <div class="gc gc-pre">
+        <div class="header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan">DROP INCOMING · PRE-GAME</span>
+          </div>
+          <div class="right">in 38 min</div>
+        </div>
+        <div class="gc-team-name">Varsity</div>
+        <div class="gc-vs">vs Lincoln Tigers</div>
+        <div class="venue">Eastside Gym</div>
+        <div style="display:flex;align-items:baseline;">
+          <div class="countdown">00:38:12</div>
+          <span class="until">until tipoff</span>
+        </div>
+        <div class="progress"><div class="progress-fill"></div></div>
+        <div class="jp">
+          <div class="jp-eyebrow">Jersey detection</div>
+          <div class="jp-row">
+            <div class="jp-swatch"></div>
+            <div class="jp-text">We recognized you play in <strong>white</strong> today. Is that right?</div>
+          </div>
+          <div class="jp-ctas">
+            <div class="jp-cta primary">Yes, lock it in</div>
+            <div class="jp-cta secondary">No, change</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <div class="pane-label">Dark · Black canvas</div>
+    <div class="card-host">
+      <div class="gc gc-pre">
+        <div class="header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan">DROP INCOMING · PRE-GAME</span>
+          </div>
+          <div class="right">in 38 min</div>
+        </div>
+        <div class="gc-team-name">Varsity</div>
+        <div class="gc-vs">vs Lincoln Tigers</div>
+        <div class="venue">Eastside Gym</div>
+        <div style="display:flex;align-items:baseline;">
+          <div class="countdown">00:38:12</div>
+          <span class="until">until tipoff</span>
+        </div>
+        <div class="progress"><div class="progress-fill"></div></div>
+        <div class="jp">
+          <div class="jp-eyebrow">Jersey detection</div>
+          <div class="jp-row">
+            <div class="jp-swatch"></div>
+            <div class="jp-text">We recognized you play in <strong>white</strong> today. Is that right?</div>
+          </div>
+          <div class="jp-ctas">
+            <div class="jp-cta primary">Yes, lock it in</div>
+            <div class="jp-cta secondary">No, change</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== STATE: LIVE =================== -->
+<h2><span class="dot"></span>Live</h2>
+<p class="description">
+  Game in progress. <strong>Dark</strong> = red is mood (full ember bloom + tally light at the
+  top edge + slow broadcast sweep). <strong>Light</strong> = red is signal (clean glass + LIVE
+  pill ambient halo + multiply-blend red wash that breathes). Same pill, different visual
+  language per theme.
+</p>
+<div class="panes">
+  <div class="pane light">
+    <div class="pane-label">Light · Cream canvas</div>
+    <div class="card-host">
+      <div class="gc gc-live">
+        <div class="live-amp"></div>
+        <div class="gc-head">
+          <div class="left">
+            <div class="live-pill">
+              <div class="pulse-dot red" style="background:#fff;"></div>
+              <span>LIVE</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="live-clock">○ 42</span>
+            <span class="live-period">Q2</span>
+          </div>
+        </div>
+        <div class="gc-body">
+          <div>
+            <div class="gc-team-name">Varsity</div>
+            <div class="gc-vs">vs Westfield Hawks</div>
+          </div>
+          <div class="gc-score">28<span class="sep">·</span>24</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <div class="pane-label">Dark · Black canvas</div>
+    <div class="card-host">
+      <div class="gc gc-live">
+        <div class="live-amp"></div>
+        <div class="gc-head">
+          <div class="left">
+            <div class="live-pill">
+              <div class="pulse-dot red" style="background:#fff;"></div>
+              <span>LIVE</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="live-clock">○ 42</span>
+            <span class="live-period">Q2</span>
+          </div>
+        </div>
+        <div class="gc-body">
+          <div>
+            <div class="gc-team-name">Varsity</div>
+            <div class="gc-vs">vs Westfield Hawks</div>
+          </div>
+          <div class="gc-score">28<span class="sep">·</span>24</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== STATE: JUST-ENDED =================== -->
+<h2><span class="dot"></span>Just-ended</h2>
+<p class="description">
+  Final whistle just blew, the system is assembling the drop. Cyan eyebrow reads
+  <code>YOUR DROP IS BEING PREPARED</code>. The progress mini-card has an animated cyan
+  ring spinning around a checkmark — "system actively working" without using a generic
+  spinner. Subtle warm/cyan amp on the parent card frames it as energetic, not waiting.
+</p>
+<div class="panes">
+  <div class="pane light">
+    <div class="pane-label">Light · Cream canvas</div>
+    <div class="card-host">
+      <div class="gc gc-ended">
+        <div class="gc-head">
+          <div class="left">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan">YOUR DROP IS BEING PREPARED</span>
+          </div>
+          <span class="eyebrow-muted">FINAL</span>
+        </div>
+        <div class="gc-body">
+          <div>
+            <div class="gc-team-name">Varsity</div>
+            <div class="gc-vs">vs Westfield Hawks</div>
+          </div>
+          <div class="gc-score">62<span class="sep">·</span>54</div>
+        </div>
+        <div class="prep-card">
+          <div class="prep-badge">
+            <div class="prep-spinner"></div>
+            <div class="prep-center">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="#007D96" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7 L5 10 L12 3"/></svg>
+            </div>
+          </div>
+          <div class="prep-text">
+            <div class="title">8 moments captured</div>
+            <div class="sub">Building drop · 78%</div>
+            <div class="bar"><div class="bar-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <div class="pane-label">Dark · Black canvas</div>
+    <div class="card-host">
+      <div class="gc gc-ended">
+        <div class="gc-head">
+          <div class="left">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan">YOUR DROP IS BEING PREPARED</span>
+          </div>
+          <span class="eyebrow-muted">FINAL</span>
+        </div>
+        <div class="gc-body">
+          <div>
+            <div class="gc-team-name">Varsity</div>
+            <div class="gc-vs">vs Westfield Hawks</div>
+          </div>
+          <div class="gc-score">62<span class="sep">·</span>54</div>
+        </div>
+        <div class="prep-card">
+          <div class="prep-badge">
+            <div class="prep-spinner"></div>
+            <div class="prep-center">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="#00D6FE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7 L5 10 L12 3"/></svg>
+            </div>
+          </div>
+          <div class="prep-text">
+            <div class="title">8 moments captured</div>
+            <div class="sub">Building drop · 78%</div>
+            <div class="bar"><div class="bar-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== STATE: READY =================== -->
+<h2><span class="dot"></span>Drop ready</h2>
+<p class="description">
+  The payoff. Drop is assembled, waiting to open. <code>YOUR DROP IS READY · TAP ›</code>.
+  Cyan ember halo around the whole card (mirror of LIVE's red ember but cyan = reward, not
+  urgency). Stack of three layered glass cards underneath with a subtle anticipation shift
+  every 3s — the cards feel like they're vibrating with what's inside. Front card shows
+  moment count + the headline stat for the night.
+</p>
+<div class="panes">
+  <div class="pane light">
+    <div class="pane-label">Light · Cream canvas</div>
+    <div class="card-host">
+      <div class="gc gc-ready">
+        <div class="gc-head">
+          <div class="left">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan">YOUR DROP IS READY</span>
+          </div>
+          <span class="ready-tap">TAP ›</span>
+        </div>
+        <div class="gc-body">
+          <div>
+            <div class="gc-team-name">Varsity</div>
+            <div class="gc-vs">vs Westfield Hawks</div>
+          </div>
+          <div class="ready-score-row">
+            <div class="gc-score" style="font-size:24px;">62<span class="sep">·</span>54</div>
+            <div class="ready-margin">+8</div>
+          </div>
+        </div>
+        <div class="ready-stack">
+          <div class="ready-stack-card back"></div>
+          <div class="ready-stack-card mid"></div>
+          <div class="ready-stack-card front">
+            <div>
+              <div class="ready-stack-num">8</div>
+              <span class="ready-stack-label">Moments</span>
+            </div>
+            <div style="text-align:right;">
+              <div class="ready-stack-stat">+18 PTS</div>
+              <span class="ready-stack-label">Your night</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <div class="pane-label">Dark · Black canvas</div>
+    <div class="card-host">
+      <div class="gc gc-ready">
+        <div class="gc-head">
+          <div class="left">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan">YOUR DROP IS READY</span>
+          </div>
+          <span class="ready-tap">TAP ›</span>
+        </div>
+        <div class="gc-body">
+          <div>
+            <div class="gc-team-name">Varsity</div>
+            <div class="gc-vs">vs Westfield Hawks</div>
+          </div>
+          <div class="ready-score-row">
+            <div class="gc-score" style="font-size:24px;">62<span class="sep">·</span>54</div>
+            <div class="ready-margin">+8</div>
+          </div>
+        </div>
+        <div class="ready-stack">
+          <div class="ready-stack-card back"></div>
+          <div class="ready-stack-card mid"></div>
+          <div class="ready-stack-card front">
+            <div>
+              <div class="ready-stack-num">8</div>
+              <span class="ready-stack-label">Moments</span>
+            </div>
+            <div style="text-align:right;">
+              <div class="ready-stack-stat">+18 PTS</div>
+              <span class="ready-stack-label">Your night</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== STATE: NEXT-GAME TEASER =================== -->
+<h2><span class="dot"></span>Next-game teaser (off-day)</h2>
+<p class="description">
+  No live or just-ended game today. The card shows the most recent insight (Identity Drop
+  output) up top + the next scheduled game in a connected panel below. When there's no
+  upcoming game either (true off-season), the bottom panel switches to a calm
+  <code>OFF-SEASON</code> fallback.
+</p>
+<div class="panes">
+  <div class="pane light">
+    <div class="pane-label">Light · Cream · Has next game</div>
+    <div class="card-host">
+      <div class="gc gc-teaser">
+        <div class="teaser-head">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan" style="font-size:9.5px;letter-spacing:0.18em;">INSIGHT · APR 3</span>
+          </div>
+          <span class="teaser-link">vs NORTHSIDE ›</span>
+        </div>
+        <div class="teaser-quote">
+          <div style="flex:1;min-width:0;">
+            <div class="quote">"Crash on the boards"</div>
+            <div class="body">You owned the offensive glass last night — 4 second-chance points in 6 minutes.</div>
+          </div>
+          <div class="teaser-stat">
+            <span class="v">+4</span>
+            <span class="l">2ND-CH PTS</span>
+          </div>
+        </div>
+        <div class="teaser-more">
+          <span>More insights</span>
+          <span>›</span>
+        </div>
+        <div class="teaser-next">
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;">
+              <span class="ng-eyebrow">NEXT GAME</span>
+              <span class="ng-chip">in 3 days</span>
+            </div>
+            <div class="ng-title">Varsity vs Lincoln</div>
+          </div>
+          <div>
+            <div class="ng-time">3d 02:14</div>
+            <div class="ng-venue">Eastside Gym</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pane dark">
+    <div class="pane-label">Dark · Black · Off-season fallback</div>
+    <div class="card-host">
+      <div class="gc gc-teaser">
+        <div class="teaser-head">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div class="pulse-dot"></div>
+            <span class="eyebrow-cyan" style="font-size:9.5px;letter-spacing:0.18em;">INSIGHT · APR 3</span>
+          </div>
+          <span class="teaser-link">vs NORTHSIDE ›</span>
+        </div>
+        <div class="teaser-quote">
+          <div style="flex:1;min-width:0;">
+            <div class="quote">"Crash on the boards"</div>
+            <div class="body">You owned the offensive glass last night — 4 second-chance points in 6 minutes.</div>
+          </div>
+          <div class="teaser-stat">
+            <span class="v">+4</span>
+            <span class="l">2ND-CH PTS</span>
+          </div>
+        </div>
+        <div class="teaser-more">
+          <span>More insights</span>
+          <span>›</span>
+        </div>
+        <div class="teaser-off">
+          <div>
+            <div class="ng-eyebrow">OFF-SEASON</div>
+            <div class="ng-title">No game on the calendar</div>
+          </div>
+          <div class="ng-side">Stay sharp</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== ANNOTATIONS =================== -->
+<h2><span class="dot"></span>State trigger map</h2>
+<p class="description">
+  The orchestrator (<code>GameCard</code> at line ~8067 of halo-v3.2-glass.html) picks
+  one state per render. Trigger logic:
+</p>
+<div class="anno">
+  <table>
+    <thead>
+      <tr><th>State</th><th>Triggers when</th><th>Component</th><th>Key animation</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Pre-game</strong></td>
+        <td>Upcoming game exists, no live, no just-ended</td>
+        <td><code>GameCardPre</code></td>
+        <td>Countdown + cyan glow intensifies under 10 min</td>
+      </tr>
+      <tr>
+        <td><strong>Live</strong></td>
+        <td><code>game.status === 'live'</code></td>
+        <td><code>GameCardLive</code></td>
+        <td>Red ember (dark) / red breath (light) on heartbeat</td>
+      </tr>
+      <tr>
+        <td><strong>Just-ended</strong></td>
+        <td><code>game.status === 'just-ended'</code>, no live</td>
+        <td><code>GameCardJustEnded</code></td>
+        <td>Cyan ring spins around prep checkmark</td>
+      </tr>
+      <tr>
+        <td><strong>Drop ready</strong></td>
+        <td>Drop assembly complete (currently dev-override only)</td>
+        <td><code>GameCardReady</code></td>
+        <td>Cyan ember + 3s anticipation shift on stack</td>
+      </tr>
+      <tr>
+        <td><strong>Next-game teaser</strong></td>
+        <td>No live, no just-ended, no upcoming today</td>
+        <td><code>NextGameTeaser</code></td>
+        <td>None — calm by design (off day)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- =================== SHARED RULES =================== -->
+<h2><span class="dot"></span>Shared rules</h2>
+<div class="anno">
+  <table>
+    <tbody>
+      <tr>
+        <td style="width:200px;"><strong>Surface</strong></td>
+        <td>All states use <code>backdrop-filter: blur(36px) saturate(180%)</code> + <code>--card-base-soft-top/bot</code> linear gradient. Tinted radial gradients differentiate the state mood (red for live, cyan for ready/prep, none for teaser).</td>
+      </tr>
+      <tr>
+        <td><strong>Eyebrow color</strong></td>
+        <td>Cyan (<code>--brand-cyan-text</code>) for "your drop" semantic states (Pre, JustEnded, Ready, Teaser). Red pill for Live.</td>
+      </tr>
+      <tr>
+        <td><strong>Width</strong></td>
+        <td>Always full-width within parent <code>.px-4</code> wrapper. Card itself is 100%.</td>
+      </tr>
+      <tr>
+        <td><strong>Tap target</strong></td>
+        <td>The whole card is tappable. Live → live viewer. Ready → PACK_REVEAL. JustEnded → no tap (passive). Teaser → insight + next-game both tap independently.</td>
+      </tr>
+      <tr>
+        <td><strong>Light vs dark</strong></td>
+        <td>Light mode favors signal (small accents, clean surface). Dark mode favors mood (full ambient washes, tally lights). Same data, two visual philosophies.</td>
+      </tr>
+      <tr>
+        <td><strong>Animation rest</strong></td>
+        <td>All breathing animations stop when <code>.glass-app[data-on-watch="true"]</code> — no urgency to pull attention if the user is already inside the live viewer.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>

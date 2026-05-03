@@ -962,6 +962,51 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
     animation: none;
   }
 
+  /* GameCardJustEnded — spinning cyan ring around the processing badge.
+     Slow rotation (4s) reads as "system thinking" without becoming a
+     stressful spinner. Paired with a subtle 2.4s breath on the wrapper
+     card so the whole mini-card feels alive. */
+  @keyframes lg-prep-spin {
+    0%   { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  .lg-prep-spinner { animation: lg-prep-spin 4s linear infinite; }
+  @keyframes lg-prep-pulse {
+    0%, 100% { opacity: 0.85; }
+    50%      { opacity: 1; }
+  }
+  .lg-prep-card { animation: lg-prep-pulse 2.4s cubic-bezier(.45,0,.45,1) infinite; }
+
+  /* GameCardReady — cyan reward ember (mirror of LIVE's red ember).
+     Same breathing rhythm as the prep card so they feel like a family.
+     Cyan = "your reward is waiting" not "urgent action". */
+  @keyframes lg-ready-ember {
+    0%, 100% {
+      box-shadow:
+        inset 0 1px 0 var(--glass-card-inset-top),
+        var(--glass-card-shadow),
+        0 0 24px -6px rgba(0,214,254,0.30);
+    }
+    50% {
+      box-shadow:
+        inset 0 1px 0 var(--glass-card-inset-top),
+        var(--glass-card-shadow),
+        0 0 56px -4px rgba(0,214,254,0.55);
+    }
+  }
+  .lg-ready-ember { animation: lg-ready-ember 2.6s cubic-bezier(.45,0,.45,1) infinite; }
+  .glass-app[data-on-watch="true"] .lg-ready-ember { animation: none; }
+
+  /* Anticipation shift on the stacked drop preview — slight horizontal
+     drift on a 3s loop so the cards feel like they're vibrating with
+     what's inside. Subtle: 1px max so it reads as breathing not jitter. */
+  @keyframes lg-ready-stack-shift {
+    0%, 100% { transform: translateX(0); }
+    50%      { transform: translateX(1px); }
+  }
+  .lg-ready-stack { animation: lg-ready-stack-shift 3s cubic-bezier(.45,0,.45,1) infinite; }
+  .glass-app[data-on-watch="true"] .lg-ready-stack { animation: none; }
+
   /* LIVE pill in dark mode gets a small ambient halo so it reads as a
      light source rather than just a colored chip. Iteration 2: removed
      the orange inner glow layer, kept the pure red halo. */
@@ -1438,11 +1483,6 @@ const PERSONAS = [{
   label: 'Coach',
   subtitle: 'Varsity · Head Coach',
   avatarInitial: 'C'
-}, {
-  key: 'guest',
-  label: 'Guest',
-  subtitle: 'Watching only',
-  avatarInitial: '?'
 }];
 const PEOPLE = [{
   id: 'self',
@@ -2806,7 +2846,7 @@ function appReducer(s, action) {
     case 'SET_EMAIL_VERIFIED':
       return { ...s, emailVerified: action.verified };
     case 'SIGN_IN': {
-      // If we have a pending intent (guest → registered), restore screen + apply it
+      // If we have a pending intent, restore the screen + apply the action
       const intent = s.pendingAuthIntent;
       const restoredPushed = intent?.returnScreen ? [intent.returnScreen] : [];
       const restoredFollowedPlayers = intent?.action === 'follow_player'
@@ -2821,7 +2861,6 @@ function appReducer(s, action) {
         authStep: 'signin',
         persona: action.persona || s.persona,
         // Preserve existing onboarded state — first-timers (false) flow into the onboarding gate.
-        // Guests upgrading via pending intent skip via the SIGN_UP path.
         onboarded: s.onboarded,
         tab: 'home',
         pushed: restoredPushed,
@@ -2833,7 +2872,7 @@ function appReducer(s, action) {
     }
     case 'SIGN_UP': {
       const intent = s.pendingAuthIntent;
-      // If guest is upgrading with a pending intent, skip onboarding and restore the screen
+      // If a pending intent exists (e.g., deep-linked action), skip onboarding and restore the screen
       const skipOnboarding = !!intent;
       const restoredPushed = intent?.returnScreen ? [intent.returnScreen] : [];
       const restoredFollowedPlayers = intent?.action === 'follow_player'
@@ -2856,17 +2895,8 @@ function appReducer(s, action) {
         toast: intent ? { msg: `Account created · ${intent.label} applied` } : s.toast
       };
     }
-    case 'CONTINUE_AS_GUEST':
-      return {
-        ...s,
-        authed: true,
-        persona: 'guest',
-        onboarded: true,
-        followedTeams: [],
-        followedPlayers: [],
-        tab: 'home',
-        pushed: []
-      };
+    /* CONTINUE_AS_GUEST removed — guest flow deprecated. Sign-in is now
+       the only entry point. */
     case 'SIGN_OUT':
       return {
         ...initialState,
@@ -3151,6 +3181,17 @@ const DemoJumper = ({ s, dispatch }) => {
     setTimeout(() => dispatch({ type: 'SET_TAB', tab }), 30);
     setOpen(false);
   };
+  /* Jump straight to a GameCard variant. Snaps to Home, completes auth +
+     onboarding if needed, then sets the gameStateOverride so the morphing
+     card renders that specific state. Pass null to release the override
+     and let game.status drive again ("auto" mode). */
+  const jumpGameState = (state) => {
+    if (!s.authed) dispatch({ type: 'SIGN_IN' });
+    if (!s.onboarded) dispatch({ type: 'COMPLETE_ONBOARDING' });
+    dispatch({ type: 'SET_TAB', tab: 'home' });
+    setTimeout(() => dispatch({ type: 'SET_GAME_STATE', state }), 30);
+    setOpen(false);
+  };
   const Item = ({ label, active, onClick }) => /*#__PURE__*/React.createElement('button', {
     onClick: onClick,
     className: 'sf text-[10.5px] font-semibold squircle-sm px-2.5 py-1.5 text-left',
@@ -3209,6 +3250,20 @@ const DemoJumper = ({ s, dispatch }) => {
         /*#__PURE__*/React.createElement(Item, { label: 'Games', active: s.authed && s.onboarded && s.tab === 'games', onClick: () => jumpTab('games') }),
         /*#__PURE__*/React.createElement(Item, { label: 'Watch', active: s.authed && s.onboarded && s.tab === 'watch', onClick: () => jumpTab('watch') }),
         /*#__PURE__*/React.createElement(Item, { label: 'Profile', active: s.authed && s.onboarded && s.tab === 'profile', onClick: () => jumpTab('profile') })
+      ),
+      /* The morphing GameCard at the top of Home has 5 states. The
+         orchestrator auto-picks based on game.status, but the
+         gameStateOverride lets us force any specific variant for demo
+         purposes — useful when showing the journey to stakeholders
+         without waiting for real games to transition. "Auto" releases the
+         override and lets game.status drive again. */
+      /*#__PURE__*/React.createElement(Group, { title: 'Home GameCard' },
+        /*#__PURE__*/React.createElement(Item, { label: 'Auto (game.status)',  active: s.gameStateOverride == null, onClick: () => jumpGameState(null) }),
+        /*#__PURE__*/React.createElement(Item, { label: 'Pre-game · countdown', active: s.gameStateOverride === 'pre',        onClick: () => jumpGameState('pre') }),
+        /*#__PURE__*/React.createElement(Item, { label: 'Live · score ticking', active: s.gameStateOverride === 'live',       onClick: () => jumpGameState('live') }),
+        /*#__PURE__*/React.createElement(Item, { label: 'Just-ended · prep',    active: s.gameStateOverride === 'just-ended', onClick: () => jumpGameState('just-ended') }),
+        /*#__PURE__*/React.createElement(Item, { label: 'Drop ready · reveal',  active: s.gameStateOverride === 'ready',      onClick: () => jumpGameState('ready') }),
+        /*#__PURE__*/React.createElement(Item, { label: 'Off-day · teaser',     active: s.gameStateOverride === 'none',       onClick: () => jumpGameState('none') })
       )
     )
   );
@@ -3367,14 +3422,10 @@ const Sidebar = ({
         type: 'SET_PERSONA',
         persona: p.key
       });
-      if (p.key === 'guest') dispatch({
-        type: 'CONTINUE_AS_GUEST'
-      });else {
-        dispatch({
-          type: 'SIGN_IN',
-          persona: p.key
-        });
-      }
+      dispatch({
+        type: 'SIGN_IN',
+        persona: p.key
+      });
     },
     className: cls('px-2 py-2 border-[2px] border-black font-mono text-[10px] tracking-[0.08em] uppercase font-bold cursor-pointer transition-colors', s.persona === p.key && s.authed ? 'bg-black text-white' : 'bg-white hover:bg-black hover:text-white')
   }, p.label.split(' ')[0])))), /*#__PURE__*/React.createElement(SidebarGroup, {
@@ -4033,9 +4084,9 @@ const TabRouter = ({
         dispatch: dispatch
       });
     case 'profile':
-      // Player + guest get the consolidated athlete page (their own profile);
+      // Player gets the consolidated athlete page (their own profile);
       // Coach / Parent personas still get the dashboard ProfileScreen for now.
-      if (s.persona === 'player' || s.persona === 'guest') {
+      if (s.persona === 'player') {
         return /*#__PURE__*/React.createElement(AthleteProfileScreen, {
           id: 'r1',
           s: s,
@@ -4345,7 +4396,6 @@ const I18N = {
     password: 'Password',
     confirmPassword: 'Confirm password',
     forgot: 'Forgot password?',
-    continueAsGuest: 'Continue as guest',
     invalidCreds: 'Invalid email or password',
     pwdRules: 'Min 8 characters, 1 uppercase, 1 number',
     forgotTitle: 'Forgot your password?',
@@ -4376,7 +4426,6 @@ const I18N = {
     gameDay: 'Game day',
     talsPlaying: "Tal's playing",
     teamStatus: 'Team status',
-    guest: 'Guest',
     // game card
     dropIncoming: 'DROP INCOMING · PRE-GAME',
     talsNextGame: "TAL'S NEXT GAME",
@@ -4531,7 +4580,6 @@ const I18N = {
     languageHE: 'שפה · עברית',
     helpAbout: 'Help · About',
     signOut: 'Sign out',
-    youreAGuest: "YOU'RE A GUEST",
     signUpUnlock: 'Sign up to unlock',
     // identity flow
     crashOnTheBoards: 'Crash on the boards',
@@ -4567,7 +4615,6 @@ const I18N = {
     password: 'סיסמה',
     confirmPassword: 'אישור סיסמה',
     forgot: 'שכחת סיסמה?',
-    continueAsGuest: 'המשך כאורח',
     invalidCreds: 'אימייל או סיסמה לא נכונים',
     pwdRules: 'מינימום 8 תווים, אות גדולה, ספרה',
     forgotTitle: 'שכחת סיסמה?',
@@ -4598,7 +4645,6 @@ const I18N = {
     gameDay: 'יום משחק',
     talsPlaying: 'טל משחק',
     teamStatus: 'סטטוס קבוצה',
-    guest: 'אורח',
     // game card
     dropIncoming: 'דרופ מתקרב · לפני משחק',
     talsNextGame: 'המשחק הבא של טל',
@@ -4753,7 +4799,6 @@ const I18N = {
     languageHE: 'שפה · עברית',
     helpAbout: 'עזרה · אודות',
     signOut: 'התנתקות',
-    youreAGuest: 'אתה אורח',
     signUpUnlock: 'הירשם כדי לפתוח',
     // identity flow
     crashOnTheBoards: 'התרסקות על הריבאונד',
@@ -4903,15 +4948,19 @@ const AuthModeToggle = ({ mode, onChange }) => /*#__PURE__*/React.createElement(
   } : { border: '1px solid transparent' }
 }, t.label)));
 
-const GlassField = ({ label, type = 'text', value, onChange, placeholder, autoFocus, rightSlot }) => {
+const GlassField = ({ label, type = 'text', value, onChange, placeholder, autoFocus, rightSlot, hint, error }) => {
   const [focused, setFocused] = useState(false);
+  const showError = !!error && !focused && value;
   return /*#__PURE__*/React.createElement("div", null,
     /*#__PURE__*/React.createElement("label", {
       className: "sf text-[10px] tracking-[0.16em] uppercase text-white/55 font-semibold mb-2 block px-1"
     }, label),
     /*#__PURE__*/React.createElement("div", {
       className: "lg-glass-card squircle-md px-3.5 py-3 flex items-center gap-2",
-      style: focused ? {
+      style: showError ? {
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 0 2px rgba(220,38,38,0.55), 0 12px 40px -12px rgba(0,0,0,0.55)',
+        borderColor: 'rgba(220,38,38,0.65)'
+      } : focused ? {
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 0 2px rgba(0,214,254,0.45), 0 12px 40px -12px rgba(0,0,0,0.55)',
         borderColor: 'rgba(0,214,254,0.55)'
       } : undefined
@@ -4927,6 +4976,61 @@ const GlassField = ({ label, type = 'text', value, onChange, placeholder, autoFo
         className: "auth-input sf text-[15px] flex-1"
       }),
       rightSlot
+    ),
+    /* Hint or error microcopy under the field */
+    (hint || showError) && /*#__PURE__*/React.createElement("div", {
+      className: "sf text-[10.5px] mt-1.5 px-1 leading-snug",
+      style: { color: showError ? '#FCA5A5' : 'rgba(255,255,255,0.45)' }
+    }, showError ? error : hint)
+  );
+};
+
+/* GlassSelect — dropdown sibling of GlassField. Renders a styled wrapper
+   around a native <select> so iOS/Android still get the platform picker
+   wheel + accessibility for free. The chevron is layered as a decorative
+   SVG; the real <select> sits transparent on top so taps land natively. */
+const GlassSelect = ({ label, value, onChange, options, placeholder = 'Select…', autoFocus }) => {
+  const [focused, setFocused] = useState(false);
+  return /*#__PURE__*/React.createElement("div", null,
+    /*#__PURE__*/React.createElement("label", {
+      className: "sf text-[10px] tracking-[0.16em] uppercase text-white/55 font-semibold mb-2 block px-1"
+    }, label),
+    /*#__PURE__*/React.createElement("div", {
+      className: "lg-glass-card squircle-md px-3.5 py-3 flex items-center gap-2 relative",
+      style: focused ? {
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 0 2px rgba(0,214,254,0.45), 0 12px 40px -12px rgba(0,0,0,0.55)',
+        borderColor: 'rgba(0,214,254,0.55)'
+      } : undefined
+    },
+      /*#__PURE__*/React.createElement("select", {
+        value: value,
+        onChange: e => onChange(e.target.value),
+        autoFocus: autoFocus,
+        onFocus: () => setFocused(true),
+        onBlur: () => setFocused(false),
+        className: "auth-input sf text-[15px] flex-1 appearance-none bg-transparent pr-6",
+        /* Token-based color so it adapts to light/dark. Empty state uses
+           --text-faint (matches the placeholder color in GlassField).
+           When a value is picked, --text-primary kicks in (also via the
+           auth-input class — we just need to override the empty state). */
+        style: { color: value ? 'var(--text-primary)' : 'var(--text-faint)' }
+      },
+        /* The dropdown menu is rendered by the OS, not us — option color
+           must be readable on the OS's native menu (which is typically
+           white on iOS / cream on macOS / dark on dark mode). Using
+           CanvasText here lets the OS pick its own readable foreground. */
+        /*#__PURE__*/React.createElement("option", { value: '', disabled: true, style: { color: 'CanvasText' } }, placeholder),
+        options.map(opt => /*#__PURE__*/React.createElement("option", {
+          key: opt.value, value: opt.value, style: { color: 'CanvasText' }
+        }, opt.label))
+      ),
+      /*#__PURE__*/React.createElement("svg", {
+        width: 11, height: 7, viewBox: "0 0 11 7", fill: "none",
+        className: "absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none",
+        style: { color: 'var(--text-tertiary)' }
+      },
+        /*#__PURE__*/React.createElement("path", { d: "M1 1.5 L5.5 5.5 L10 1.5", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" })
+      )
     )
   );
 };
@@ -5054,11 +5158,6 @@ const SignInScreen = ({ s, dispatch }) => {
           className: "lg-glass squircle-md py-3 w-full flex items-center justify-center gap-2.5 sf text-[13.5px] font-semibold text-white"
         }, /*#__PURE__*/React.createElement(GoogleIcon, null), "Continue with Google")
       ),
-      /* Guest text link */
-      /*#__PURE__*/React.createElement("button", {
-        onClick: () => dispatch({ type: 'SET_PERSONA', persona: 'guest' }),
-        className: "block mx-auto mt-6 sf text-[12.5px] text-white/55 font-medium"
-      }, "Continue as guest"),
       /* Legal microcopy */
       /*#__PURE__*/React.createElement("p", {
         className: "mt-7 px-2 sf text-[10.5px] leading-relaxed text-white/35 text-center"
@@ -5071,47 +5170,234 @@ const SignInScreen = ({ s, dispatch }) => {
     )
   );
 };
+/* SignUpScreen — Account details (Step 1 of 3).
+   The full sign-up experience is a 3-step flow:
+     1. Account details (this screen): name, email, password,
+        confirm password, birth date, gender, country
+     2. Persona pick (handled by existing onboarding PersonaStep)
+     3. Personalisation (handled by existing TeamsStep + PlayersStep)
+   On Continue, we dispatch SIGN_IN which puts the user into the
+   onboarding flow — steps 2 + 3 of the sign-up are the existing
+   onboarding screens.
+
+   Validation: display name min 2, email contains @, password meets
+   the rule (8+ chars, 1 uppercase, 1 digit), passwords match, birth
+   date set, gender chosen, country chosen. */
 const SignUpScreen = ({ s, dispatch }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
   const [showPw, setShowPw] = useState(false);
-  const valid = name.length > 1 && email.includes('@') && password.length >= 6;
+  const [birthDate, setBirthDate] = useState('');
+  const [gender, setGender] = useState('');
+  const [country, setCountry] = useState('');
+
+  /* Password rule: 8+ chars, at least one uppercase, one digit. */
+  const pwOk = password.length >= 8 && /[A-Z]/.test(password) && /[0-9]/.test(password);
+  const pwMatch = !confirmPw || password === confirmPw;
+  const valid = name.length > 1 && email.includes('@') && pwOk && pwMatch && confirmPw.length > 0
+    && birthDate.length > 0 && gender.length > 0 && country.length > 0;
+
   const signUp = () => dispatch({ type: 'SIGN_IN' });
   const goSignIn = () => dispatch({ type: 'SET_AUTH_STEP', step: 'signin' });
+
+  /* Full ISO 3166-1 country list — alphabetical by display name, lowercase
+     ISO alpha-2 codes as values. ~250 entries. */
+  const COUNTRIES = [
+    { value: 'af', label: 'Afghanistan' }, { value: 'al', label: 'Albania' },
+    { value: 'dz', label: 'Algeria' }, { value: 'ad', label: 'Andorra' },
+    { value: 'ao', label: 'Angola' }, { value: 'ag', label: 'Antigua and Barbuda' },
+    { value: 'ar', label: 'Argentina' }, { value: 'am', label: 'Armenia' },
+    { value: 'au', label: 'Australia' }, { value: 'at', label: 'Austria' },
+    { value: 'az', label: 'Azerbaijan' }, { value: 'bs', label: 'Bahamas' },
+    { value: 'bh', label: 'Bahrain' }, { value: 'bd', label: 'Bangladesh' },
+    { value: 'bb', label: 'Barbados' }, { value: 'by', label: 'Belarus' },
+    { value: 'be', label: 'Belgium' }, { value: 'bz', label: 'Belize' },
+    { value: 'bj', label: 'Benin' }, { value: 'bt', label: 'Bhutan' },
+    { value: 'bo', label: 'Bolivia' }, { value: 'ba', label: 'Bosnia and Herzegovina' },
+    { value: 'bw', label: 'Botswana' }, { value: 'br', label: 'Brazil' },
+    { value: 'bn', label: 'Brunei' }, { value: 'bg', label: 'Bulgaria' },
+    { value: 'bf', label: 'Burkina Faso' }, { value: 'bi', label: 'Burundi' },
+    { value: 'cv', label: 'Cabo Verde' }, { value: 'kh', label: 'Cambodia' },
+    { value: 'cm', label: 'Cameroon' }, { value: 'ca', label: 'Canada' },
+    { value: 'cf', label: 'Central African Republic' }, { value: 'td', label: 'Chad' },
+    { value: 'cl', label: 'Chile' }, { value: 'cn', label: 'China' },
+    { value: 'co', label: 'Colombia' }, { value: 'km', label: 'Comoros' },
+    { value: 'cg', label: 'Congo' }, { value: 'cd', label: 'Congo (DRC)' },
+    { value: 'cr', label: 'Costa Rica' }, { value: 'ci', label: "Côte d'Ivoire" },
+    { value: 'hr', label: 'Croatia' }, { value: 'cu', label: 'Cuba' },
+    { value: 'cy', label: 'Cyprus' }, { value: 'cz', label: 'Czechia' },
+    { value: 'dk', label: 'Denmark' }, { value: 'dj', label: 'Djibouti' },
+    { value: 'dm', label: 'Dominica' }, { value: 'do', label: 'Dominican Republic' },
+    { value: 'ec', label: 'Ecuador' }, { value: 'eg', label: 'Egypt' },
+    { value: 'sv', label: 'El Salvador' }, { value: 'gq', label: 'Equatorial Guinea' },
+    { value: 'er', label: 'Eritrea' }, { value: 'ee', label: 'Estonia' },
+    { value: 'sz', label: 'Eswatini' }, { value: 'et', label: 'Ethiopia' },
+    { value: 'fj', label: 'Fiji' }, { value: 'fi', label: 'Finland' },
+    { value: 'fr', label: 'France' }, { value: 'ga', label: 'Gabon' },
+    { value: 'gm', label: 'Gambia' }, { value: 'ge', label: 'Georgia' },
+    { value: 'de', label: 'Germany' }, { value: 'gh', label: 'Ghana' },
+    { value: 'gr', label: 'Greece' }, { value: 'gd', label: 'Grenada' },
+    { value: 'gt', label: 'Guatemala' }, { value: 'gn', label: 'Guinea' },
+    { value: 'gw', label: 'Guinea-Bissau' }, { value: 'gy', label: 'Guyana' },
+    { value: 'ht', label: 'Haiti' }, { value: 'hn', label: 'Honduras' },
+    { value: 'hk', label: 'Hong Kong' }, { value: 'hu', label: 'Hungary' },
+    { value: 'is', label: 'Iceland' }, { value: 'in', label: 'India' },
+    { value: 'id', label: 'Indonesia' }, { value: 'ir', label: 'Iran' },
+    { value: 'iq', label: 'Iraq' }, { value: 'ie', label: 'Ireland' },
+    { value: 'il', label: 'Israel' }, { value: 'it', label: 'Italy' },
+    { value: 'jm', label: 'Jamaica' }, { value: 'jp', label: 'Japan' },
+    { value: 'jo', label: 'Jordan' }, { value: 'kz', label: 'Kazakhstan' },
+    { value: 'ke', label: 'Kenya' }, { value: 'ki', label: 'Kiribati' },
+    { value: 'kw', label: 'Kuwait' }, { value: 'kg', label: 'Kyrgyzstan' },
+    { value: 'la', label: 'Laos' }, { value: 'lv', label: 'Latvia' },
+    { value: 'lb', label: 'Lebanon' }, { value: 'ls', label: 'Lesotho' },
+    { value: 'lr', label: 'Liberia' }, { value: 'ly', label: 'Libya' },
+    { value: 'li', label: 'Liechtenstein' }, { value: 'lt', label: 'Lithuania' },
+    { value: 'lu', label: 'Luxembourg' }, { value: 'mo', label: 'Macao' },
+    { value: 'mg', label: 'Madagascar' }, { value: 'mw', label: 'Malawi' },
+    { value: 'my', label: 'Malaysia' }, { value: 'mv', label: 'Maldives' },
+    { value: 'ml', label: 'Mali' }, { value: 'mt', label: 'Malta' },
+    { value: 'mh', label: 'Marshall Islands' }, { value: 'mr', label: 'Mauritania' },
+    { value: 'mu', label: 'Mauritius' }, { value: 'mx', label: 'Mexico' },
+    { value: 'fm', label: 'Micronesia' }, { value: 'md', label: 'Moldova' },
+    { value: 'mc', label: 'Monaco' }, { value: 'mn', label: 'Mongolia' },
+    { value: 'me', label: 'Montenegro' }, { value: 'ma', label: 'Morocco' },
+    { value: 'mz', label: 'Mozambique' }, { value: 'mm', label: 'Myanmar' },
+    { value: 'na', label: 'Namibia' }, { value: 'nr', label: 'Nauru' },
+    { value: 'np', label: 'Nepal' }, { value: 'nl', label: 'Netherlands' },
+    { value: 'nz', label: 'New Zealand' }, { value: 'ni', label: 'Nicaragua' },
+    { value: 'ne', label: 'Niger' }, { value: 'ng', label: 'Nigeria' },
+    { value: 'kp', label: 'North Korea' }, { value: 'mk', label: 'North Macedonia' },
+    { value: 'no', label: 'Norway' }, { value: 'om', label: 'Oman' },
+    { value: 'pk', label: 'Pakistan' }, { value: 'pw', label: 'Palau' },
+    { value: 'ps', label: 'Palestine' }, { value: 'pa', label: 'Panama' },
+    { value: 'pg', label: 'Papua New Guinea' }, { value: 'py', label: 'Paraguay' },
+    { value: 'pe', label: 'Peru' }, { value: 'ph', label: 'Philippines' },
+    { value: 'pl', label: 'Poland' }, { value: 'pt', label: 'Portugal' },
+    { value: 'pr', label: 'Puerto Rico' }, { value: 'qa', label: 'Qatar' },
+    { value: 'ro', label: 'Romania' }, { value: 'ru', label: 'Russia' },
+    { value: 'rw', label: 'Rwanda' }, { value: 'kn', label: 'Saint Kitts and Nevis' },
+    { value: 'lc', label: 'Saint Lucia' }, { value: 'vc', label: 'Saint Vincent and the Grenadines' },
+    { value: 'ws', label: 'Samoa' }, { value: 'sm', label: 'San Marino' },
+    { value: 'st', label: 'São Tomé and Príncipe' }, { value: 'sa', label: 'Saudi Arabia' },
+    { value: 'sn', label: 'Senegal' }, { value: 'rs', label: 'Serbia' },
+    { value: 'sc', label: 'Seychelles' }, { value: 'sl', label: 'Sierra Leone' },
+    { value: 'sg', label: 'Singapore' }, { value: 'sk', label: 'Slovakia' },
+    { value: 'si', label: 'Slovenia' }, { value: 'sb', label: 'Solomon Islands' },
+    { value: 'so', label: 'Somalia' }, { value: 'za', label: 'South Africa' },
+    { value: 'kr', label: 'South Korea' }, { value: 'ss', label: 'South Sudan' },
+    { value: 'es', label: 'Spain' }, { value: 'lk', label: 'Sri Lanka' },
+    { value: 'sd', label: 'Sudan' }, { value: 'sr', label: 'Suriname' },
+    { value: 'se', label: 'Sweden' }, { value: 'ch', label: 'Switzerland' },
+    { value: 'sy', label: 'Syria' }, { value: 'tw', label: 'Taiwan' },
+    { value: 'tj', label: 'Tajikistan' }, { value: 'tz', label: 'Tanzania' },
+    { value: 'th', label: 'Thailand' }, { value: 'tl', label: 'Timor-Leste' },
+    { value: 'tg', label: 'Togo' }, { value: 'to', label: 'Tonga' },
+    { value: 'tt', label: 'Trinidad and Tobago' }, { value: 'tn', label: 'Tunisia' },
+    { value: 'tr', label: 'Türkiye' }, { value: 'tm', label: 'Turkmenistan' },
+    { value: 'tv', label: 'Tuvalu' }, { value: 'ug', label: 'Uganda' },
+    { value: 'ua', label: 'Ukraine' }, { value: 'ae', label: 'United Arab Emirates' },
+    { value: 'gb', label: 'United Kingdom' }, { value: 'us', label: 'United States' },
+    { value: 'uy', label: 'Uruguay' }, { value: 'uz', label: 'Uzbekistan' },
+    { value: 'vu', label: 'Vanuatu' }, { value: 'va', label: 'Vatican City' },
+    { value: 've', label: 'Venezuela' }, { value: 'vn', label: 'Vietnam' },
+    { value: 'ye', label: 'Yemen' }, { value: 'zm', label: 'Zambia' },
+    { value: 'zw', label: 'Zimbabwe' }
+  ];
+  const GENDERS = [
+    { value: 'm', label: 'Male' }, { value: 'f', label: 'Female' },
+    { value: 'nb', label: 'Non-binary' }, { value: 'na', label: 'Prefer not to say' }
+  ];
+
   return /*#__PURE__*/React.createElement(AuthAtmosphere, null,
     /*#__PURE__*/React.createElement(ClientLogoHero, null),
-    /*#__PURE__*/React.createElement("div", { className: "px-6 pt-6 anim-fade" },
+    /*#__PURE__*/React.createElement("div", { className: "px-6 pt-6 pb-8 anim-fade" },
       /*#__PURE__*/React.createElement(AuthModeToggle, { mode: 'signup', onChange: (m) => m === 'signin' && goSignIn() }),
-      /* Email + password — primary path */
+
+      /* Step indicator — small chip + headline + sub. Communicates that
+         account creation is one of three steps so the user understands the
+         scope upfront ("oh, there's more after this"). */
+      /*#__PURE__*/React.createElement("div", { className: "mb-4" },
+        /*#__PURE__*/React.createElement("div", {
+          className: "inline-flex items-center gap-1.5 mb-3 px-2.5 py-1 squircle-sm",
+          style: {
+            background: 'var(--brand-cyan-soft)', border: '1px solid var(--brand-cyan-border)'
+          }
+        },
+          /*#__PURE__*/React.createElement("span", {
+            className: "sf text-[9.5px] tracking-[0.18em] uppercase font-bold",
+            style: { color: 'var(--brand-cyan-text)' }
+          }, "Step 1 of 3"),
+          /*#__PURE__*/React.createElement("span", {
+            className: "sf text-[9.5px] tracking-[0.16em] uppercase font-semibold",
+            style: { color: 'rgba(0,214,254,0.55)' }
+          }, "·"),
+          /*#__PURE__*/React.createElement("span", {
+            className: "sf text-[9.5px] tracking-[0.16em] uppercase font-semibold",
+            style: { color: 'var(--brand-cyan-text)' }
+          }, "Account details")
+        ),
+        /*#__PURE__*/React.createElement("p", {
+          className: "sf text-[12.5px] text-white/55 leading-relaxed"
+        }, "Personalisation comes next.")
+      ),
+
+      /* Field stack — display name, email, password, confirm, birth date,
+         gender, country. Birth date + gender are paired in a 2-column row
+         to compress vertical space; country sits below at full width. */
       /*#__PURE__*/React.createElement("div", { className: "space-y-3" },
         /*#__PURE__*/React.createElement(GlassField, {
-          label: "Full name", value: name, onChange: setName, placeholder: "Tal Weiss", autoFocus: true
+          label: "Display name", value: name, onChange: setName, placeholder: "Tal Weiss", autoFocus: true
         }),
         /*#__PURE__*/React.createElement(GlassField, {
-          label: "Email", type: "email", value: email, onChange: setEmail, placeholder: "you@school.com"
+          label: "Email", type: "email", value: email, onChange: setEmail, placeholder: "you@example.com"
         }),
         /*#__PURE__*/React.createElement(GlassField, {
-          label: "Password", type: showPw ? "text" : "password", value: password, onChange: setPassword, placeholder: "6+ characters",
+          label: "Password", type: showPw ? "text" : "password", value: password, onChange: setPassword,
+          placeholder: "Strong password",
+          hint: "Min 8 characters, 1 uppercase, 1 number",
+          error: password.length > 0 && !pwOk ? "Doesn't meet the password rules yet" : null,
           rightSlot: /*#__PURE__*/React.createElement("button", {
             onClick: () => setShowPw(v => !v),
             className: "sf text-[10.5px] tracking-tight font-semibold text-halo-cyan px-1.5"
           }, showPw ? "Hide" : "Show")
+        }),
+        /*#__PURE__*/React.createElement(GlassField, {
+          label: "Confirm password", type: showPw ? "text" : "password", value: confirmPw, onChange: setConfirmPw,
+          placeholder: "Type it again",
+          error: confirmPw.length > 0 && !pwMatch ? "Passwords don't match" : null
+        }),
+        /* Birth date + Gender — 2-col row */
+        /*#__PURE__*/React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          /*#__PURE__*/React.createElement(GlassField, {
+            label: "Birth date", type: "date", value: birthDate, onChange: setBirthDate, placeholder: "dd/mm/yyyy"
+          }),
+          /*#__PURE__*/React.createElement(GlassSelect, {
+            label: "Gender", value: gender, onChange: setGender, options: GENDERS, placeholder: "Select…"
+          })
+        ),
+        /*#__PURE__*/React.createElement(GlassSelect, {
+          label: "Country", value: country, onChange: setCountry, options: COUNTRIES, placeholder: "Select your country…"
         })
       ),
-      /* Primary CTA */
+
+      /* Primary CTA — Continue (not "Create account") since this is step 1
+         of 3. Disabled until all required fields validate. */
       /*#__PURE__*/React.createElement("button", {
         onClick: signUp,
         disabled: !valid,
-        className: "mt-5 lg-btn-primary lg-shine lg-aura squircle-md py-3.5 w-full sf text-[14.5px] font-semibold"
-      }, "Create account"),
+        className: "mt-6 lg-btn-primary lg-shine lg-aura squircle-md py-3.5 w-full sf text-[14.5px] font-semibold"
+      }, "Continue"),
+
       /* OR divider */
       /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-3 my-5" },
         /*#__PURE__*/React.createElement("div", { className: "flex-1 h-px", style: { background: 'var(--hairline-strong)' } }),
         /*#__PURE__*/React.createElement("span", { className: "sf text-[10px] tracking-[0.18em] uppercase text-white/45 font-semibold" }, "or"),
         /*#__PURE__*/React.createElement("div", { className: "flex-1 h-px", style: { background: 'var(--hairline-strong)' } })
       ),
-      /* Social CTAs */
+      /* Social CTAs — these skip the form entirely and go straight to onboarding */
       /*#__PURE__*/React.createElement("div", { className: "space-y-2.5" },
         /*#__PURE__*/React.createElement("button", {
           onClick: signUp,
@@ -5122,11 +5408,6 @@ const SignUpScreen = ({ s, dispatch }) => {
           className: "lg-glass squircle-md py-3 w-full flex items-center justify-center gap-2.5 sf text-[13.5px] font-semibold text-white"
         }, /*#__PURE__*/React.createElement(GoogleIcon, null), "Sign up with Google")
       ),
-      /* Guest text link */
-      /*#__PURE__*/React.createElement("button", {
-        onClick: () => dispatch({ type: 'SET_PERSONA', persona: 'guest' }),
-        className: "block mx-auto mt-6 sf text-[12.5px] text-white/55 font-medium"
-      }, "Just browse as a guest"),
       /* Legal microcopy */
       /*#__PURE__*/React.createElement("p", {
         className: "mt-7 px-2 sf text-[10.5px] leading-relaxed text-white/35 text-center"
@@ -5264,7 +5545,7 @@ const ResetDoneScreen = ({ s, dispatch }) => {
      • Theme tokens for full light/dark support (was hard-coded white)
      • Cyan brand mark in the header (matches AuthHero)
      • Per-persona identity row (avatar, name, real email)
-     • Glassy verify-email card and guest CTA (was bg-yellow-50/bg-black)
+     • Glassy verify-email card (was bg-yellow-50)
      • Icon-led item rows grouped into sections (Account / App / Sign Out)
      • Coach Mode entry visible only when persona === 'coach'
      • Real destructive treatment for Sign Out (red text + icon, not gray)
@@ -5279,7 +5560,6 @@ const personaIdentity = (persona) => {
   switch (persona) {
     case 'coach':  return { name: 'Coach Miles', email: 'coach.miles@varsity.school', initial: 'M', sub: meta.subtitle || 'Coach' };
     case 'parent': return { name: 'Tal Weiss',   email: 'tal.weiss@example.com',     initial: 'T', sub: "Tal's parent" };
-    case 'guest':  return { name: 'Guest',       email: null,                         initial: '?', sub: 'Watching only' };
     case 'player':
     default:       return { name: 'Tal Weiss',   email: 'tal@example.com',            initial: 'T', sub: meta.subtitle || 'Player' };
   }
@@ -5303,7 +5583,6 @@ const SideMenuIcon = ({ name }) => {
 };
 
 const SideMenu = ({ s, dispatch }) => {
-  const isGuest = s.persona === 'guest';
   const ident = personaIdentity(s.persona);
   const close = () => dispatch({ type: 'CLOSE_SIDE_MENU' });
   const t = useT();
@@ -5447,9 +5726,8 @@ const SideMenu = ({ s, dispatch }) => {
         ),
 
         /* === Identity row ==================================================
-           Glass card with avatar + name + email. Per-persona via personaIdentity().
-           For guest, replaced with the sign-up CTA card below. */
-        !isGuest && /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
+           Glass card with avatar + name + email. Per-persona via personaIdentity(). */
+        /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
           /*#__PURE__*/React.createElement("div", {
             className: "squircle-md p-3 flex items-center gap-3",
             style: {
@@ -5495,49 +5773,11 @@ const SideMenu = ({ s, dispatch }) => {
           )
         ),
 
-        /* === Guest CTA card ================================================
-           Replaces the identity row when persona === 'guest'. Glass surface +
-           lg-btn-primary so it matches the auth flow CTAs. */
-        isGuest && /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
-          /*#__PURE__*/React.createElement("div", {
-            className: "squircle-md p-4",
-            style: {
-              background:
-                'radial-gradient(ellipse 70% 70% at 30% 20%, rgba(0,214,254,0.18) 0%, transparent 60%),' +
-                'var(--glass-card-bg)',
-              backdropFilter: 'blur(36px) saturate(180%)', WebkitBackdropFilter: 'blur(36px) saturate(180%)',
-              border: '1px solid var(--brand-cyan-border)',
-              boxShadow: 'inset 0 1px 0 var(--glass-card-inset-top), 0 6px 18px -8px rgba(0,214,254,0.30)'
-            }
-          },
-            /*#__PURE__*/React.createElement("div", {
-              className: "sf text-[10px] tracking-[0.18em] uppercase font-bold mb-1.5",
-              style: { color: 'var(--brand-cyan-text)' }
-            }, "Guest mode"),
-            /*#__PURE__*/React.createElement("div", {
-              className: "sf-display text-[14.5px] font-bold leading-tight mb-1",
-              style: { color: 'var(--text-primary)' }
-            }, t('youreAGuest')),
-            /*#__PURE__*/React.createElement("div", {
-              className: "sf text-[11.5px] leading-relaxed mb-3",
-              style: { color: 'var(--text-tertiary)' }
-            }, "Sign up to claim your jersey, save highlights, and get notifications."),
-            /*#__PURE__*/React.createElement("button", {
-              onClick: () => {
-                close();
-                dispatch({ type: 'SIGN_OUT' });
-                setTimeout(() => dispatch({ type: 'SET_AUTH_STEP', step: 'signup' }), 100);
-              },
-              className: "w-full lg-btn-primary lg-shine squircle-sm py-2.5 sf text-[12.5px] font-semibold"
-            }, t('signUpUnlock'))
-          )
-        ),
-
         /* === Verify email banner ===========================================
            Glassy version of the v1 yellow stripe. Uses brand-cyan-soft as
            the warning surface (no yellow token; cyan-on-glass reads as
            "attention" without breaking the palette). */
-        !isGuest && !s.emailVerified && /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
+        !s.emailVerified && /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
           /*#__PURE__*/React.createElement("div", {
             className: "squircle-sm p-3 flex items-start gap-2.5",
             style: {
@@ -5618,8 +5858,8 @@ const SideMenu = ({ s, dispatch }) => {
         ),
 
         /* === Account section ===============================================
-           Settings, following, notifications. Hidden for guest. */
-        !isGuest && /*#__PURE__*/React.createElement(React.Fragment, null,
+           Settings, following, notifications. */
+        /*#__PURE__*/React.createElement(React.Fragment, null,
           /*#__PURE__*/React.createElement(SectionHead, null, "Account"),
           /*#__PURE__*/React.createElement("div", { className: "pb-1" },
             /*#__PURE__*/React.createElement(MenuItem, {
@@ -5677,7 +5917,7 @@ const SideMenu = ({ s, dispatch }) => {
         /* === Sign Out ======================================================
            Real destructive treatment now: red icon + red label, separated
            from the rest by a wider gap so it doesn't get tapped by accident. */
-        !isGuest && /*#__PURE__*/React.createElement("div", {
+        /*#__PURE__*/React.createElement("div", {
           className: "pt-3 pb-6",
           style: { borderTop: '1px solid var(--hairline)', marginTop: 12 }
         },
@@ -7132,59 +7372,7 @@ const NotifyUpsell = ({ onAllow, onDeny, onBack }) => {
   );
 };
 
-/* ===== GUEST → REGISTERED PROMPT SHEET (Story 2.7 — state preservation) =====
-   Triggers when a guest tries a gated action. Captures the intent into
-   pendingAuthIntent and routes to auth. SIGN_UP/SIGN_IN restores the screen
-   and applies the deferred action automatically. */
-const GuestRegisterSheet = ({
-  intent,
-  onClose,
-  dispatch
-}) => {
-  if (!intent) return null;
-  const goAuth = (step) => {
-    dispatch({ type: 'SET_PENDING_AUTH_INTENT', intent });
-    onClose();
-    dispatch({ type: 'SIGN_OUT' });
-    setTimeout(() => dispatch({ type: 'SET_AUTH_STEP', step }), 80);
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 bg-black/50 z-50 flex items-end anim-fade"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-full bg-white border-t-[2px] border-black p-4 anim-slide-sheet"
-  }, /*#__PURE__*/React.createElement(Label, {
-    className: "text-zinc-500 block mb-1"
-  }, "SAVE YOUR PROGRESS"), /*#__PURE__*/React.createElement("div", {
-    className: "text-[18px] font-extrabold leading-tight mb-2"
-  }, intent.headline || `Create an account to ${intent.label}`), /*#__PURE__*/React.createElement(Caption, {
-    className: "!normal-case !tracking-normal text-zinc-700 mb-3 block",
-    style: { fontSize: 12, letterSpacing: 0, lineHeight: 1.4 }
-  }, intent.body || "We'll remember exactly where you are and apply this action to your new account."), /*#__PURE__*/React.createElement("div", {
-    className: "border-[1.5px] border-black bg-zinc-50 p-2.5 mb-4"
-  }, /*#__PURE__*/React.createElement(Mono, {
-    className: "text-[9.5px] tracking-widest font-bold uppercase text-zinc-700 block mb-1.5"
-  }, "WE'LL REMEMBER"), /*#__PURE__*/React.createElement("ul", {
-    className: "space-y-1"
-  }, [
-    intent.action === 'follow_player' && `Follow on ${intent.payload?.name || 'this player'}`,
-    intent.action === 'follow_team' && `Follow on ${intent.payload?.name || 'this team'}`,
-    intent.action === 'watch_locked' && `Your spot on ${intent.payload?.name || 'this event'}`,
-    intent.action === 'add_to_playlist' && `The moment you were saving`,
-    intent.returnScreen && `Where you are right now`,
-  ].filter(Boolean).map((line, i) => /*#__PURE__*/React.createElement("li", {
-    key: i,
-    className: "text-[11.5px] flex items-center gap-1.5"
-  }, /*#__PURE__*/React.createElement("span", { className: "font-mono text-[10px]" }, "✓"), line)))), /*#__PURE__*/React.createElement("button", {
-    onClick: () => goAuth('signup'),
-    className: "w-full py-3.5 border-[1.5px] border-black bg-black text-white font-mono text-[11px] tracking-[0.15em] uppercase font-bold mb-2"
-  }, "Create account →"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => goAuth('signin'),
-    className: "w-full py-3 border-[1.5px] border-black bg-white font-mono text-[11px] tracking-[0.12em] uppercase font-bold mb-2"
-  }, "I have an account · Sign in"), /*#__PURE__*/React.createElement("button", {
-    onClick: onClose,
-    className: "w-full py-2 font-mono text-[10px] tracking-[0.12em] uppercase text-zinc-500"
-  }, "Maybe later")));
-};
+/* GuestRegisterSheet removed in Phase QQ — guest flow deprecated. */
 
 /* ===== SHARE SHEET (Story 5.3 + 3.8 — athlete + event share) =====
    Reusable native-share-style sheet. URL pill, copy + 5 social targets, dismiss. */
@@ -7259,10 +7447,6 @@ const HomeScreen = ({
   s,
   dispatch
 }) => {
-  if (s.persona === 'guest') return /*#__PURE__*/React.createElement(HomeGuest, {
-    s: s,
-    dispatch: dispatch
-  });
   if (s.persona === 'coach') return /*#__PURE__*/React.createElement(HomeCoach, {
     s: s,
     dispatch: dispatch
@@ -7276,136 +7460,7 @@ const HomeScreen = ({
     dispatch: dispatch
   });
 };
-const HomeGuest = ({
-  s,
-  dispatch
-}) => {
-  const live = SEED_GAMES.filter(g => g.status === 'live');
-  const upcoming = SEED_GAMES.filter(g => g.status === 'upcoming');
-  const ended = SEED_GAMES.filter(g => g.status === 'ended');
-  return /*#__PURE__*/React.createElement("div", {
-    className: "anim-fade pb-6"
-  }, /*#__PURE__*/React.createElement(HomeHeader, {
-    s: s,
-    dispatch: dispatch,
-    greeting: "Guest"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "mx-4 mt-3 mb-4 border-[1.5px] border-black p-4 bg-zinc-100 hatch"
-  }, /*#__PURE__*/React.createElement(Label, null, "UPGRADE"), /*#__PURE__*/React.createElement("div", {
-    className: "text-[14px] font-extrabold mt-1"
-  }, "Sign up to track your moments"), /*#__PURE__*/React.createElement(Caption, {
-    className: "!normal-case !tracking-normal block mt-1",
-    style: {
-      fontSize: 11,
-      letterSpacing: 0
-    }
-  }, "Follow players \xB7 save moments \xB7 daily insights"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      dispatch({
-        type: 'SIGN_OUT'
-      });
-      setTimeout(() => dispatch({
-        type: 'SET_AUTH_STEP',
-        step: 'signup'
-      }), 50);
-    },
-    className: "mt-3 px-3 py-2 border-[1.5px] border-black bg-black text-white font-mono text-[10px] tracking-[0.12em] uppercase font-bold"
-  }, "Sign up \xB7 free \u2192")), live.length > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "mb-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "px-4 mb-2 flex items-baseline justify-between"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[13px] font-bold"
-  }, "Live now"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => dispatch({
-      type: 'SET_TAB',
-      tab: 'watch'
-    }),
-    className: "font-mono text-[9.5px] tracking-[0.12em] uppercase text-zinc-500"
-  }, "All \u203A")), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 px-4 overflow-x-auto no-scrollbar pb-1"
-  }, live.map(g => /*#__PURE__*/React.createElement("button", {
-    key: g.id,
-    onClick: () => dispatch({
-      type: 'PUSH',
-      screen: {
-        name: 'event-detail',
-        id: g.id
-      }
-    }),
-    className: "shrink-0 border-[1.5px] border-black bg-white relative",
-    style: {
-      width: 240,
-      height: 134
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 hatch bg-zinc-100"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1.5 left-1.5 flex items-center gap-1.5 px-1.5 py-0.5 bg-red-600"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-1 h-1 rounded-full bg-white anim-pulse"
-  }), /*#__PURE__*/React.createElement(Mono, {
-    className: "text-[8px] tracking-widest font-bold uppercase text-white"
-  }, "LIVE \xB7 ", g.period)), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1.5 right-1.5 px-1.5 py-0.5 bg-white border border-black"
-  }, /*#__PURE__*/React.createElement(Mono, {
-    className: "text-[10px] font-bold leading-none"
-  }, g.scoreHome, "\u2013", g.scoreAway)), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 flex items-center justify-center"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-10 h-10 rounded-full border-[1.5px] border-black bg-white flex items-center justify-center"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[12px] ml-0.5"
-  }, "\u25B6"))), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-x-0 bottom-0 p-2 bg-white border-t-[1.5px] border-black"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-[12px] font-bold truncate"
-  }, g.home, " vs ", g.away)))))), /*#__PURE__*/React.createElement("div", {
-    className: "mb-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "px-4 mb-2"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[13px] font-bold"
-  }, "Upcoming")), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 px-4 overflow-x-auto no-scrollbar pb-1"
-  }, upcoming.map(g => /*#__PURE__*/React.createElement("button", {
-    key: g.id,
-    onClick: () => dispatch({
-      type: 'PUSH',
-      screen: {
-        name: 'event-detail',
-        id: g.id
-      }
-    }),
-    className: "shrink-0 border-[1.5px] border-black bg-white relative",
-    style: {
-      width: 200,
-      height: 134
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 hatch bg-zinc-100"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-white border border-black"
-  }, /*#__PURE__*/React.createElement(Mono, {
-    className: "text-[8px] tracking-widest font-bold uppercase"
-  }, "UPCOMING")), /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-x-0 bottom-0 p-2 bg-white border-t-[1.5px] border-black"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "text-[12px] font-bold truncate"
-  }, g.home), /*#__PURE__*/React.createElement(Caption, null, "vs ", g.away, " \xB7 ", fmt.countdown(g.kickoffInSec))))))), /*#__PURE__*/React.createElement("div", {
-    className: "mb-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "px-4 mb-2"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[13px] font-bold"
-  }, "Recent replays")), /*#__PURE__*/React.createElement("div", {
-    className: "flex gap-2 px-4 overflow-x-auto no-scrollbar pb-1"
-  }, ended.slice(0, 5).map(g => /*#__PURE__*/React.createElement(PosterCard, {
-    key: g.id,
-    game: g,
-    dispatch: dispatch
-  })))));
-};
+/* HomeGuest removed in Phase QQ — guest flow deprecated. */
 const HomePlayer = ({
   s,
   dispatch
@@ -7677,7 +7732,6 @@ const HomeHeader = ({
   greeting
 }) => {
   const persona = PERSONAS.find(p => p.key === s.persona);
-  const isGuest = s.persona === 'guest';
   const [notifOpen, setNotifOpen] = useState(false);
   // Floating glass header — sits above the atmosphere, gradient fade so it
   // dissolves into the hero. HALO wordmark with cyan accent on the right.
@@ -7705,19 +7759,7 @@ const HomeHeader = ({
       /*#__PURE__*/React.createElement("div", {
         className: "flex items-center gap-2"
       },
-        isGuest
-          ? /*#__PURE__*/React.createElement(React.Fragment, null,
-              /*#__PURE__*/React.createElement(ThemeToggle, { s: s, dispatch: dispatch }),
-              /*#__PURE__*/React.createElement("button", {
-                onClick: () => { dispatch({ type: 'SIGN_OUT' }); setTimeout(() => dispatch({ type: 'SET_AUTH_STEP', step: 'signin' }), 50); },
-                className: "lg-glass squircle-sm px-3 py-1.5 sf text-[11px] font-semibold text-white"
-              }, "Sign in"),
-              /*#__PURE__*/React.createElement("button", {
-                onClick: () => { dispatch({ type: 'SIGN_OUT' }); setTimeout(() => dispatch({ type: 'SET_AUTH_STEP', step: 'signup' }), 50); },
-                className: "lg-btn-primary lg-shine squircle-sm px-3 py-1.5 sf text-[11px] font-semibold"
-              }, "Sign up")
-            )
-          : /*#__PURE__*/React.createElement(React.Fragment, null,
+        /*#__PURE__*/React.createElement(React.Fragment, null,
               /*#__PURE__*/React.createElement(ThemeToggle, { s: s, dispatch: dispatch }),
               /*#__PURE__*/React.createElement("button", {
                 onClick: () => setNotifOpen(true),
@@ -8265,12 +8307,19 @@ const NextGameTeaser = ({ s, dispatch }) => {
         className: "px-4 pt-4 pb-2 flex items-center justify-between"
       },
         /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-1.5" },
-          /*#__PURE__*/React.createElement("div", { className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot", style: { boxShadow: '0 0 6px rgba(0,214,254,0.7)' } }),
-          /*#__PURE__*/React.createElement("span", { className: "sf text-[9.5px] tracking-[0.18em] uppercase font-bold text-halo-cyan" }, "INSIGHT \xB7 ", insight.date)
+          /*#__PURE__*/React.createElement("div", {
+            className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot",
+            style: { boxShadow: '0 0 6px rgba(0,214,254,0.7)' }
+          }),
+          /*#__PURE__*/React.createElement("span", {
+            className: "sf text-[9.5px] tracking-[0.18em] uppercase font-bold",
+            style: { color: 'var(--brand-cyan-text)' }
+          }, "INSIGHT \xB7 ", insight.date)
         ),
         /*#__PURE__*/React.createElement("button", {
           onClick: goLastGame,
-          className: "sf text-[10px] tracking-[0.10em] uppercase font-semibold text-white/55"
+          className: "sf text-[10px] tracking-[0.10em] uppercase font-semibold",
+          style: { color: 'var(--text-tertiary)' }
         }, "vs ", lastOpp.toUpperCase(), " ›")
       ),
       /*#__PURE__*/React.createElement("button", {
@@ -8279,10 +8328,12 @@ const NextGameTeaser = ({ s, dispatch }) => {
       },
         /*#__PURE__*/React.createElement("div", { className: "flex-1 min-w-0" },
           /*#__PURE__*/React.createElement("div", {
-            className: "sf-display text-[20px] font-bold leading-[1.05] tracking-[-0.02em] text-white mb-1.5"
+            className: "sf-display text-[20px] font-bold leading-[1.05] tracking-[-0.02em] mb-1.5",
+            style: { color: 'var(--text-primary)' }
           }, "“", insight.title, "”"),
           /*#__PURE__*/React.createElement("div", {
-            className: "sf text-[12.5px] leading-relaxed text-white/65"
+            className: "sf text-[12.5px] leading-relaxed",
+            style: { color: 'var(--text-secondary)' }
           }, insight.body)
         ),
         /*#__PURE__*/React.createElement("div", {
@@ -8290,48 +8341,96 @@ const NextGameTeaser = ({ s, dispatch }) => {
           style: { minWidth: 72 }
         },
           /*#__PURE__*/React.createElement("span", {
-            className: "sf-display text-[24px] font-bold tabular-nums leading-none block text-halo-cyan",
-            style: { textShadow: '0 0 12px rgba(0,214,254,0.4)' }
+            className: "sf-display text-[24px] font-bold tabular-nums leading-none block",
+            style: {
+              color: 'var(--brand-cyan-text)',
+              textShadow: '0 0 12px rgba(0,214,254,0.40)'
+            }
           }, statValue),
           /*#__PURE__*/React.createElement("span", {
-            className: "sf text-[8px] tracking-[0.16em] uppercase font-bold text-white/65 block mt-1.5"
+            className: "sf text-[8px] tracking-[0.16em] uppercase font-bold block mt-1.5",
+            style: { color: 'var(--text-tertiary)' }
           }, statLabel)
         )
       ),
       /*#__PURE__*/React.createElement("button", {
         onClick: goIdentity,
         className: "mx-4 mb-3 pt-2.5 flex items-center justify-between text-left",
-        style: { width: 'calc(100% - 32px)', borderTop: '1px dashed rgba(255,255,255,0.18)' }
+        style: { width: 'calc(100% - 32px)', borderTop: '1px dashed var(--hairline-strong)' }
       },
         /*#__PURE__*/React.createElement("span", {
-          className: "sf text-[10.5px] font-semibold text-halo-cyan"
+          className: "sf text-[10.5px] font-semibold",
+          style: { color: 'var(--brand-cyan-text)' }
         }, "More insights"),
-        /*#__PURE__*/React.createElement("span", { className: "text-[14px] text-halo-cyan" }, "›")
+        /*#__PURE__*/React.createElement("span", {
+          className: "text-[14px]",
+          style: { color: 'var(--brand-cyan-text)' }
+        }, "›")
       ),
-      /*#__PURE__*/React.createElement("button", {
-        onClick: goNextGame,
-        className: "w-full text-left p-3.5 flex items-center justify-between",
-        style: {
-          borderTop: '1px solid var(--glass-card-border)',
-          background:
-            'radial-gradient(ellipse 70% 80% at 20% 50%, rgba(0,214,254,0.08) 0%, transparent 60%),' +
-            'rgba(255,255,255,0.03)'
-        }
-      },
-        /*#__PURE__*/React.createElement("div", { className: "min-w-0" },
-          /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2 mb-1" },
-            /*#__PURE__*/React.createElement("span", { className: "sf text-[9.5px] tracking-[0.18em] uppercase font-bold text-white/85" }, "NEXT GAME"),
-            /*#__PURE__*/React.createElement("span", { className: "lg-glass squircle-sm sf text-[8.5px] tracking-[0.14em] uppercase font-bold text-white/85 px-1.5 py-0.5 leading-none" }, "IN 3D")
-          ),
-          /*#__PURE__*/React.createElement("div", {
-            className: "sf-display text-[14.5px] font-bold tracking-[-0.01em] text-white truncate"
-          }, nextLabel)
-        ),
-        /*#__PURE__*/React.createElement("div", { className: "text-right shrink-0 ml-3" },
-          /*#__PURE__*/React.createElement("div", { className: "sf-display text-[14.5px] font-bold tabular-nums leading-none text-white" }, "Tue 6:30"),
-          /*#__PURE__*/React.createElement("div", { className: "sf text-[9.5px] tracking-[0.14em] uppercase text-white/55 block mt-1" }, "PM \xB7 Eastside")
-        )
-      )
+      /* Bottom panel — NextGame OR off-season fallback. When no upcoming
+         game exists, we show a calm "Off-season" eyebrow instead of
+         pretending there's a next game. Same surface treatment so the
+         visual rhythm holds. */
+      nextGame
+        ? /*#__PURE__*/React.createElement("button", {
+            onClick: goNextGame,
+            className: "w-full text-left p-3.5 flex items-center justify-between",
+            style: {
+              borderTop: '1px solid var(--glass-card-border)',
+              background:
+                'radial-gradient(ellipse 70% 80% at 20% 50%, rgba(0,214,254,0.08) 0%, transparent 60%),' +
+                'var(--hatch-grain)'
+            }
+          },
+            /*#__PURE__*/React.createElement("div", { className: "min-w-0" },
+              /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2 mb-1" },
+                /*#__PURE__*/React.createElement("span", {
+                  className: "sf text-[9.5px] tracking-[0.18em] uppercase font-bold",
+                  style: { color: 'var(--text-primary)' }
+                }, "NEXT GAME"),
+                /*#__PURE__*/React.createElement("span", {
+                  className: "lg-glass squircle-sm sf text-[8.5px] tracking-[0.14em] uppercase font-bold px-1.5 py-0.5 leading-none",
+                  style: { color: 'var(--text-primary)' }
+                }, fmt.ago(nextGame.kickoffInSec))
+              ),
+              /*#__PURE__*/React.createElement("div", {
+                className: "sf-display text-[14.5px] font-bold tracking-[-0.01em] truncate",
+                style: { color: 'var(--text-primary)' }
+              }, nextLabel)
+            ),
+            /*#__PURE__*/React.createElement("div", { className: "text-right shrink-0 ml-3" },
+              /*#__PURE__*/React.createElement("div", {
+                className: "sf-display text-[14.5px] font-bold tabular-nums leading-none",
+                style: { color: 'var(--text-primary)' }
+              }, fmt.countdown(nextGame.kickoffInSec)),
+              /*#__PURE__*/React.createElement("div", {
+                className: "sf text-[9.5px] tracking-[0.14em] uppercase block mt-1",
+                style: { color: 'var(--text-tertiary)' }
+              }, nextGame.venue || 'Eastside Gym')
+            )
+          )
+        : /*#__PURE__*/React.createElement("div", {
+            className: "p-3.5 flex items-center justify-between",
+            style: {
+              borderTop: '1px solid var(--glass-card-border)',
+              background: 'var(--hatch-grain)'
+            }
+          },
+            /*#__PURE__*/React.createElement("div", { className: "min-w-0" },
+              /*#__PURE__*/React.createElement("div", {
+                className: "sf text-[9.5px] tracking-[0.18em] uppercase font-bold mb-1",
+                style: { color: 'var(--text-tertiary)' }
+              }, "OFF-SEASON"),
+              /*#__PURE__*/React.createElement("div", {
+                className: "sf-display text-[14.5px] font-bold tracking-[-0.01em]",
+                style: { color: 'var(--text-secondary)' }
+              }, "No game on the calendar")
+            ),
+            /*#__PURE__*/React.createElement("div", {
+              className: "shrink-0 ml-3 sf text-[10px] tracking-[0.14em] uppercase font-semibold",
+              style: { color: 'var(--text-faint)' }
+            }, "Stay sharp")
+          )
     )
   );
 };
@@ -8376,119 +8475,229 @@ const GameCardPre = ({
     const t = setInterval(() => setRemaining(r => Math.max(0, r - 1)), 1000);
     return () => clearInterval(t);
   }, []);
+
+  /* Tipoff intensity ramps as the countdown drops. < 10 min = "imminent"
+     state — the cyan inner glow doubles, the breathing border tightens its
+     pulse, the eyebrow flips to "STARTING SOON". This is the mirror of the
+     post-final ember on GameCardLive but tuned for anticipation. */
+  const isImminent = remaining > 0 && remaining < 600;
+  const progress = 100 - Math.min(100, remaining / 72);
+
   return /*#__PURE__*/React.createElement("div", {
-    className: "lg-glass-card squircle-md p-4"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center justify-between mb-3"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot"
-  }), /*#__PURE__*/React.createElement("span", { className: "sf text-[10px] font-bold tracking-[0.14em] uppercase text-halo-cyan" }, parent ? "TAL'S NEXT GAME" : 'DROP INCOMING · PRE-GAME')), /*#__PURE__*/React.createElement("span", { className: "sf text-[10.5px] text-white/55" }, fmt.ago(game.kickoffInSec))), /*#__PURE__*/React.createElement("div", {
-    className: "sf-display text-[20px] font-bold tracking-[-0.015em] leading-none text-white"
-  }, game.home), /*#__PURE__*/React.createElement("div", {
-    className: "sf text-[12.5px] text-white/65 mt-1"
-  }, "vs ", game.away), /*#__PURE__*/React.createElement("div", {
-    className: "sf text-[11px] text-white/45 mt-1"
-  }, game.venue || 'Eastside Gym'), /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 flex items-baseline gap-2"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "sf-display text-[34px] font-bold tabular-nums leading-none text-white"
-  }, fmt.countdown(remaining)), /*#__PURE__*/React.createElement("span", { className: "sf text-[11px] text-white/55" }, "until tipoff")), /*#__PURE__*/React.createElement("div", {
-    className: "h-[3px] bg-white/10 mt-3 overflow-hidden rounded-full"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "h-full bg-halo-cyan",
+    className: cls("relative squircle-md p-4 overflow-hidden lg-aura", isImminent && "lg-pre-imminent"),
     style: {
-      width: `${100 - Math.min(100, remaining / 72)}%`,
-      transition: 'width 1s linear',
-      boxShadow: '0 0 8px rgba(0,214,254,0.5)'
+      background:
+        'radial-gradient(ellipse 60% 70% at 18% 28%, rgba(0,214,254,' + (isImminent ? '0.22' : '0.12') + ') 0%, transparent 60%),' +
+        'radial-gradient(ellipse 60% 70% at 88% 78%, rgba(132,88,255,0.10) 0%, transparent 60%),' +
+        'linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%)',
+      border: '1px solid var(--glass-card-border)',
+      backdropFilter: 'blur(36px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(36px) saturate(180%)',
+      boxShadow: 'inset 0 1px 0 var(--glass-card-inset-top), var(--glass-card-shadow), 0 0 ' + (isImminent ? '40px' : '20px') + ' -8px rgba(0,214,254,' + (isImminent ? '0.40' : '0.18') + ')'
     }
-  })), !parent && /*#__PURE__*/React.createElement(JerseyPicker, {
-    dispatch: dispatch
-  }));
+  },
+    /* Header — eyebrow + relative time */
+    /*#__PURE__*/React.createElement("div", { className: "relative z-10 flex items-center justify-between mb-3" },
+      /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2" },
+        /*#__PURE__*/React.createElement("div", {
+          className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot",
+          style: { boxShadow: '0 0 8px rgba(0,214,254,0.7)' }
+        }),
+        /*#__PURE__*/React.createElement("span", {
+          className: "sf text-[10px] font-bold tracking-[0.16em] uppercase",
+          style: { color: 'var(--brand-cyan-text)' }
+        }, parent ? "TAL'S NEXT GAME" : (isImminent ? "STARTING SOON" : "DROP INCOMING · PRE-GAME"))
+      ),
+      /*#__PURE__*/React.createElement("span", {
+        className: "sf text-[10.5px]",
+        style: { color: 'var(--text-tertiary)' }
+      }, fmt.ago(game.kickoffInSec))
+    ),
+
+    /* Matchup */
+    /*#__PURE__*/React.createElement("div", { className: "relative z-10" },
+      /*#__PURE__*/React.createElement("div", {
+        className: "sf-display text-[20px] font-bold tracking-[-0.015em] leading-none",
+        style: { color: 'var(--text-primary)' }
+      }, game.home),
+      /*#__PURE__*/React.createElement("div", {
+        className: "sf text-[12.5px] mt-1",
+        style: { color: 'var(--text-secondary)' }
+      }, "vs ", game.away),
+      /*#__PURE__*/React.createElement("div", {
+        className: "sf text-[11px] mt-1",
+        style: { color: 'var(--text-tertiary)' }
+      }, game.venue || 'Eastside Gym')
+    ),
+
+    /* Countdown + progress bar */
+    /*#__PURE__*/React.createElement("div", { className: "relative z-10 mt-4 flex items-baseline gap-2" },
+      /*#__PURE__*/React.createElement("div", {
+        className: "sf-display text-[34px] font-bold tabular-nums leading-none",
+        style: {
+          color: 'var(--text-primary)',
+          textShadow: isImminent ? '0 0 18px rgba(0,214,254,0.40)' : 'none'
+        }
+      }, fmt.countdown(remaining)),
+      /*#__PURE__*/React.createElement("span", {
+        className: "sf text-[11px]",
+        style: { color: 'var(--text-tertiary)' }
+      }, "until tipoff")
+    ),
+    /*#__PURE__*/React.createElement("div", {
+      className: "relative z-10 h-[3px] mt-3 overflow-hidden rounded-full",
+      style: { background: 'var(--hairline-strong)' }
+    },
+      /*#__PURE__*/React.createElement("div", {
+        className: "h-full bg-halo-cyan",
+        style: {
+          width: progress + '%',
+          transition: 'width 1s linear',
+          boxShadow: '0 0 ' + (isImminent ? '14px' : '8px') + ' rgba(0,214,254,' + (isImminent ? '0.75' : '0.5') + ')'
+        }
+      })
+    ),
+
+    !parent && /*#__PURE__*/React.createElement(JerseyPicker, { dispatch: dispatch })
+  );
 };
+
+/* JerseyPicker — three-stage conversational flow.
+   Stage 1 ('detected') — system says "we see you in X, right?" Two cyan
+   glass CTAs.
+   Stage 2 ('pick') — manual override, two swatch tiles for home + away.
+   Stage 3 ('confirmed') — slim cyan acknowledgement chip.
+   All stages use glass tokens; no more border-black + bg-zinc-100. */
 const JerseyPicker = ({
   dispatch
 }) => {
-  // Conversational jersey detection: confirm-or-correct flow.
-  // Stage 1: 'detected' — system says "we see you in X, right?"
-  // Stage 2: 'pick' — manual override with two colors (home + away)
-  // Stage 3: 'confirmed' — locked in, slim acknowledgement
   const [stage, setStage] = useState('detected');
-  const [detected] = useState(JERSEY_COLORS[0]); // mock: system detected white today
-  const [home, setHome] = useState(JERSEY_COLORS[0]); // home default = white
-  const [away, setAway] = useState(JERSEY_COLORS[3]); // away default = team primary (blue)
+  const [detected] = useState(JERSEY_COLORS[0]);
+  const [home, setHome] = useState(JERSEY_COLORS[0]);
+  const [away, setAway] = useState(JERSEY_COLORS[3]);
   const confirmDetected = () => {
     dispatch({ type: 'SET_JERSEY_COLOR', color: detected.id });
-    dispatch({ type: 'TOAST', toast: { msg: `Locked in · ${detected.name}` } });
+    dispatch({ type: 'TOAST', toast: { msg: "Locked in · " + detected.name } });
     setStage('confirmed');
   };
   const saveManual = () => {
     dispatch({ type: 'SET_JERSEY_COLOR', color: home.id });
-    dispatch({ type: 'TOAST', toast: { msg: `Saved · home ${home.name} / away ${away.name}` } });
+    dispatch({ type: 'TOAST', toast: { msg: "Saved · home " + home.name + " / away " + away.name } });
     setStage('confirmed');
   };
-  // STAGE: DETECTED — system confirms with player
+
+  const eyebrow = (text) => /*#__PURE__*/React.createElement("div", {
+    className: "sf text-[10px] tracking-[0.16em] uppercase font-bold mb-2.5",
+    style: { color: 'var(--brand-cyan-text)' }
+  }, text);
+
+  const sectionWrap = (children) => /*#__PURE__*/React.createElement("div", {
+    className: "relative z-10 mt-4 pt-3.5",
+    style: { borderTop: '1px dashed var(--hairline-strong)' }
+  }, children);
+
+  const ctaPrimary = (label, onClick) => /*#__PURE__*/React.createElement("button", {
+    onClick: onClick,
+    className: "lg-btn-primary lg-shine squircle-sm py-2 sf text-[11.5px] font-semibold"
+  }, label);
+
+  const ctaSecondary = (label, onClick) => /*#__PURE__*/React.createElement("button", {
+    onClick: onClick,
+    className: "squircle-sm py-2 sf text-[11.5px] font-semibold lg-glass",
+    style: { color: 'var(--text-primary)' }
+  }, label);
+
   if (stage === 'detected') {
-    return /*#__PURE__*/React.createElement("div", {
-      className: "mt-4 pt-3 border-t-[1.5px] border-dashed border-zinc-300"
-    }, /*#__PURE__*/React.createElement(Label, {
-      className: "text-zinc-700 block mb-2"
-    }, "JERSEY DETECTION"), /*#__PURE__*/React.createElement("div", {
-      className: "flex items-center gap-3 mb-3"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "w-10 h-10 border-[2px] border-black shrink-0",
-      style: { backgroundColor: detected.fill }
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "flex-1 text-[12.5px] leading-snug"
-    }, "We recognized you play in ", /*#__PURE__*/React.createElement("strong", null, detected.name.toLowerCase()), " today. Is that right?")), /*#__PURE__*/React.createElement("div", {
-      className: "grid grid-cols-2 gap-2"
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: confirmDetected,
-      className: "py-2 border-[1.5px] border-black bg-black text-white font-mono text-[10px] tracking-[0.12em] uppercase font-bold"
-    }, "Yes"), /*#__PURE__*/React.createElement("button", {
-      onClick: () => setStage('pick'),
-      className: "py-2 border-[1.5px] border-black bg-white font-mono text-[10px] tracking-[0.12em] uppercase font-bold"
-    }, "No, change")));
+    return sectionWrap(
+      /*#__PURE__*/React.createElement(React.Fragment, null,
+        eyebrow("Jersey detection"),
+        /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-3 mb-3" },
+          /*#__PURE__*/React.createElement("div", {
+            className: "w-10 h-10 squircle-sm shrink-0",
+            style: {
+              backgroundColor: detected.fill,
+              border: '1px solid var(--hairline-strong)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 10px -4px rgba(0,0,0,0.40)'
+            }
+          }),
+          /*#__PURE__*/React.createElement("div", {
+            className: "flex-1 sf text-[12.5px] leading-snug",
+            style: { color: 'var(--text-secondary)' }
+          },
+            "We recognized you play in ",
+            /*#__PURE__*/React.createElement("strong", { style: { color: 'var(--text-primary)' } }, detected.name.toLowerCase()),
+            " today. Is that right?"
+          )
+        ),
+        /*#__PURE__*/React.createElement("div", { className: "grid grid-cols-2 gap-2" },
+          ctaPrimary("Yes, lock it in", confirmDetected),
+          ctaSecondary("No, change", () => setStage('pick'))
+        )
+      )
+    );
   }
-  // STAGE: PICK — two swatches (home + away). Tap to cycle through colors.
+
   if (stage === 'pick') {
     const cycle = (current, setCurrent) => {
       const idx = JERSEY_COLORS.findIndex(c => c.id === current.id);
       setCurrent(JERSEY_COLORS[(idx + 1) % JERSEY_COLORS.length]);
     };
-    const swatch = (c, onTap) => /*#__PURE__*/React.createElement("button", {
+    const swatch = (c, onTap, label) => /*#__PURE__*/React.createElement("button", {
       onClick: onTap,
-      className: "w-14 h-14 border-[2px] border-black flex items-center justify-center shrink-0",
-      style: { backgroundColor: c.fill },
-      "aria-label": `${c.name} — tap to change`
+      className: "w-full aspect-square squircle-sm flex items-center justify-center shrink-0 lg-aura",
+      style: {
+        backgroundColor: c.fill,
+        border: '1px solid var(--hairline-strong)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 12px -4px rgba(0,0,0,0.40)'
+      },
+      "aria-label": label + " " + c.name + " — tap to change"
     });
-    return /*#__PURE__*/React.createElement("div", {
-      className: "mt-4 pt-3 border-t-[1.5px] border-dashed border-zinc-300"
-    }, /*#__PURE__*/React.createElement(Label, {
-      className: "text-zinc-700 block mb-2"
-    }, "PICK YOUR KIT"), /*#__PURE__*/React.createElement("div", {
-      className: "grid grid-cols-2 gap-3"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Caption, {
-      className: "block mb-1.5"
-    }, "HOME \xB7 ", home.name), swatch(home, () => cycle(home, setHome))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Caption, {
-      className: "block mb-1.5"
-    }, "AWAY \xB7 ", away.name), swatch(away, () => cycle(away, setAway)))), /*#__PURE__*/React.createElement("div", {
-      className: "grid grid-cols-2 gap-2 mt-3"
-    }, /*#__PURE__*/React.createElement("button", {
-      onClick: () => setStage('detected'),
-      className: "py-2 border-[1.5px] border-black bg-white font-mono text-[10px] tracking-[0.12em] uppercase font-bold"
-    }, "Back"), /*#__PURE__*/React.createElement("button", {
-      onClick: saveManual,
-      className: "py-2 border-[1.5px] border-black bg-black text-white font-mono text-[10px] tracking-[0.12em] uppercase font-bold"
-    }, "Save")));
+    return sectionWrap(
+      /*#__PURE__*/React.createElement(React.Fragment, null,
+        eyebrow("Pick your kit"),
+        /*#__PURE__*/React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          /*#__PURE__*/React.createElement("div", null,
+            /*#__PURE__*/React.createElement("div", {
+              className: "sf text-[10px] tracking-[0.12em] uppercase font-semibold mb-1.5",
+              style: { color: 'var(--text-tertiary)' }
+            }, "Home · ", home.name),
+            swatch(home, () => cycle(home, setHome), "Home")
+          ),
+          /*#__PURE__*/React.createElement("div", null,
+            /*#__PURE__*/React.createElement("div", {
+              className: "sf text-[10px] tracking-[0.12em] uppercase font-semibold mb-1.5",
+              style: { color: 'var(--text-tertiary)' }
+            }, "Away · ", away.name),
+            swatch(away, () => cycle(away, setAway), "Away")
+          )
+        ),
+        /*#__PURE__*/React.createElement("div", { className: "grid grid-cols-2 gap-2 mt-3" },
+          ctaSecondary("Back", () => setStage('detected')),
+          ctaPrimary("Save", saveManual)
+        )
+      )
+    );
   }
-  // STAGE: CONFIRMED — slim acknowledgement
+
+  /* Confirmed — slim cyan acknowledgement pill */
   return /*#__PURE__*/React.createElement("div", {
-    className: "mt-4 pt-3 border-t-[1.5px] border-dashed border-zinc-300 flex items-center gap-2"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[14px]"
-  }, "\u2713"), /*#__PURE__*/React.createElement(Caption, null, "Jersey locked in \xB7 we'll tag your moments tonight"));
+    className: "relative z-10 mt-4 pt-3.5 flex items-center gap-2",
+    style: { borderTop: '1px dashed var(--hairline-strong)' }
+  },
+    /*#__PURE__*/React.createElement("div", {
+      className: "w-5 h-5 rounded-full flex items-center justify-center shrink-0",
+      style: { background: 'var(--brand-cyan-soft)', border: '1px solid var(--brand-cyan-border)' }
+    },
+      /*#__PURE__*/React.createElement("svg", {
+        width: 11, height: 11, viewBox: "0 0 14 14", fill: "none",
+        stroke: "var(--brand-cyan-text)", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round"
+      }, /*#__PURE__*/React.createElement("path", { d: "M3 7 L6 10 L11 4" }))
+    ),
+    /*#__PURE__*/React.createElement("span", {
+      className: "sf text-[11.5px]",
+      style: { color: 'var(--text-secondary)' }
+    }, "Jersey locked in · we'll tag your moments tonight")
+  );
 };
 const GameCardLive = ({
   game,
@@ -8587,96 +8796,251 @@ const GameCardLive = ({
     )
   );
 };
+/* GameCardJustEnded \u2014 score's final, drop is being assembled.
+   Iteration 2: added a subtle warm/cyan amp behind the progress card
+   ("the system is working" energy), animated processing glyph instead
+   of static, full token migration so light mode reads correctly. The
+   eyebrow stays cyan because cyan = "your drop" semantic across the app. */
 const GameCardJustEnded = ({
   game,
   dispatch
 }) => /*#__PURE__*/React.createElement("div", {
-  className: "lg-glass-card squircle-md overflow-hidden"
+  className: "relative squircle-md overflow-hidden",
+  style: {
+    background:
+      'radial-gradient(ellipse 50% 70% at 22% 28%, rgba(0,214,254,0.10) 0%, transparent 60%),' +
+      'radial-gradient(ellipse 50% 70% at 80% 78%, rgba(255,170,90,0.08) 0%, transparent 60%),' +
+      'linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%)',
+    border: '1px solid var(--glass-card-border)',
+    backdropFilter: 'blur(36px) saturate(180%)',
+    WebkitBackdropFilter: 'blur(36px) saturate(180%)',
+    boxShadow: 'inset 0 1px 0 var(--glass-card-inset-top), var(--glass-card-shadow)'
+  }
 },
   /*#__PURE__*/React.createElement("div", {
-    className: "px-4 pt-3 pb-2 flex items-center justify-between",
+    className: "relative z-10 px-4 pt-3 pb-2 flex items-center justify-between",
     style: { borderBottom: '1px solid var(--hairline)' }
   },
     /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2" },
-      /*#__PURE__*/React.createElement("div", { className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot" }),
-      /*#__PURE__*/React.createElement("span", { className: "sf text-[10px] font-bold tracking-[0.14em] uppercase text-halo-cyan" }, "YOUR DROP IS BEING PREPARED")
+      /*#__PURE__*/React.createElement("div", {
+        className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot",
+        style: { boxShadow: '0 0 8px rgba(0,214,254,0.7)' }
+      }),
+      /*#__PURE__*/React.createElement("span", {
+        className: "sf text-[10px] font-bold tracking-[0.14em] uppercase",
+        style: { color: 'var(--brand-cyan-text)' }
+      }, "YOUR DROP IS BEING PREPARED")
     ),
-    /*#__PURE__*/React.createElement("span", { className: "sf text-[10px] font-bold tracking-[0.14em] uppercase text-white/60" }, "FINAL")
+    /*#__PURE__*/React.createElement("span", {
+      className: "sf text-[10px] font-bold tracking-[0.14em] uppercase",
+      style: { color: 'var(--text-tertiary)' }
+    }, "FINAL")
   ),
-  /*#__PURE__*/React.createElement("div", { className: "p-4 flex items-end justify-between" },
+  /*#__PURE__*/React.createElement("div", { className: "relative z-10 p-4 flex items-end justify-between" },
     /*#__PURE__*/React.createElement("div", null,
-      /*#__PURE__*/React.createElement("div", { className: "sf-display text-[15px] font-bold tracking-[-0.01em] text-white leading-tight" }, game.home),
-      /*#__PURE__*/React.createElement("div", { className: "sf text-[11.5px] text-white/60 mt-0.5" }, "vs ", game.away)
+      /*#__PURE__*/React.createElement("div", {
+        className: "sf-display text-[15px] font-bold tracking-[-0.01em] leading-tight",
+        style: { color: 'var(--text-primary)' }
+      }, game.home),
+      /*#__PURE__*/React.createElement("div", {
+        className: "sf text-[11.5px] mt-0.5",
+        style: { color: 'var(--text-secondary)' }
+      }, "vs ", game.away)
     ),
-    /*#__PURE__*/React.createElement("div", { className: "sf-display text-[28px] font-bold tabular-nums leading-none text-white" },
+    /*#__PURE__*/React.createElement("div", {
+      className: "sf-display text-[28px] font-bold tabular-nums leading-none",
+      style: { color: 'var(--text-primary)' }
+    },
       game.scoreHome,
-      /*#__PURE__*/React.createElement("span", { className: "text-white/35 mx-2" }, "\xB7"),
+      /*#__PURE__*/React.createElement("span", {
+        className: "mx-2",
+        style: { color: 'var(--text-faint)' }
+      }, "\xB7"),
       game.scoreAway
     )
   ),
-  /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
-    /*#__PURE__*/React.createElement("div", { className: "lg-glass squircle-sm p-3 flex items-center gap-3" },
-      /*#__PURE__*/React.createElement("div", { className: "w-12 h-12 squircle-sm lg-glass-strong flex items-center justify-center" },
-        /*#__PURE__*/React.createElement("span", { className: "text-[16px] text-white" }, "\u25A4")
+  /* Progress mini-card \u2014 animated cyan ring around the glyph instead
+     of a static box. The whole card pulses subtly via lg-prep-pulse. */
+  /*#__PURE__*/React.createElement("div", { className: "relative z-10 px-4 pb-4" },
+    /*#__PURE__*/React.createElement("div", {
+      className: "squircle-sm p-3 flex items-center gap-3 lg-prep-card",
+      style: {
+        background: 'var(--glass-card-bg)',
+        border: '1px solid var(--brand-cyan-border)',
+        boxShadow: 'inset 0 1px 0 var(--glass-card-inset-top), 0 4px 14px -6px rgba(0,214,254,0.25)'
+      }
+    },
+      /* Animated processing badge \u2014 cyan ring spins around a center dot,
+         signals "system actively working" without using a generic spinner. */
+      /*#__PURE__*/React.createElement("div", {
+        className: "relative w-12 h-12 shrink-0 flex items-center justify-center"
+      },
+        /*#__PURE__*/React.createElement("div", {
+          className: "absolute inset-0 rounded-full lg-prep-spinner",
+          style: {
+            background: 'conic-gradient(from 0deg, transparent 0deg, transparent 240deg, rgba(0,214,254,0.85) 320deg, rgba(0,214,254,0.95) 340deg, transparent 360deg)',
+            mask: 'radial-gradient(circle, transparent 14px, black 15px)',
+            WebkitMask: 'radial-gradient(circle, transparent 14px, black 15px)'
+          }
+        }),
+        /*#__PURE__*/React.createElement("div", {
+          className: "w-7 h-7 rounded-full lg-glass-strong flex items-center justify-center",
+          style: { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.30), 0 0 12px -2px rgba(0,214,254,0.45)' }
+        },
+          /*#__PURE__*/React.createElement("svg", {
+            width: 12, height: 12, viewBox: "0 0 14 14", fill: "none",
+            stroke: "var(--brand-cyan-text)", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round"
+          },
+            /*#__PURE__*/React.createElement("path", { d: "M2 7 L5 10 L12 3" })
+          )
+        )
       ),
-      /*#__PURE__*/React.createElement("div", { className: "flex-1" },
-        /*#__PURE__*/React.createElement("div", { className: "sf text-[12.5px] font-semibold leading-tight text-white" }, "8 moments captured"),
-        /*#__PURE__*/React.createElement("div", { className: "sf text-[10.5px] text-white/55 mt-0.5" }, "Building drop \xB7 78%"),
-        /*#__PURE__*/React.createElement("div", { className: "h-[3px] bg-white/10 mt-1.5 overflow-hidden rounded-full" },
+      /*#__PURE__*/React.createElement("div", { className: "flex-1 min-w-0" },
+        /*#__PURE__*/React.createElement("div", {
+          className: "sf text-[12.5px] font-semibold leading-tight",
+          style: { color: 'var(--text-primary)' }
+        }, (game.momentsCount || 8), " moments captured"),
+        /*#__PURE__*/React.createElement("div", {
+          className: "sf text-[10.5px] mt-0.5",
+          style: { color: 'var(--text-tertiary)' }
+        }, "Building drop \xB7 78%"),
+        /*#__PURE__*/React.createElement("div", {
+          className: "h-[3px] mt-1.5 overflow-hidden rounded-full",
+          style: { background: 'var(--hairline-strong)' }
+        },
           /*#__PURE__*/React.createElement("div", {
             className: "h-full bg-halo-cyan anim-pulse",
-            style: { width: '78%', boxShadow: '0 0 8px rgba(0,214,254,0.5)' }
+            style: { width: '78%', boxShadow: '0 0 10px rgba(0,214,254,0.65)' }
           })
         )
       )
     )
   )
 );
+/* GameCardReady \u2014 the payoff. Drop is assembled and waiting to open.
+   Iteration 2: anticipation animation on the stacked cards (subtle shift
+   on a 3s loop), cyan ember halo around the whole card (mirror of LIVE's
+   red ember but cyan = reward not urgency), tap interaction (scale 0.98
+   + brighten on press), and the lone "W" replaced with a meaningful
+   preview slot \u2014 top moment thumbnail or a "+12 PTS" stat callout. */
 const GameCardReady = ({
   game,
   dispatch
-}) => /*#__PURE__*/React.createElement("button", {
-  onClick: () => dispatch({ type: 'PACK_REVEAL', gameId: game.id }),
-  className: "w-full text-left lg-glass-card squircle-md overflow-hidden lg-aura lg-shine"
-},
-  /*#__PURE__*/React.createElement("div", {
-    className: "px-4 pt-3 pb-2 flex items-center justify-between",
-    style: { borderBottom: '1px solid var(--hairline)' }
+}) => {
+  const winning = (game.scoreHome || 0) > (game.scoreAway || 0);
+  const margin = Math.abs((game.scoreHome || 0) - (game.scoreAway || 0));
+  return /*#__PURE__*/React.createElement("button", {
+    onClick: () => dispatch({ type: 'PACK_REVEAL', gameId: game.id }),
+    className: "relative w-full text-left squircle-md overflow-hidden lg-aura lg-shine lg-ready-ember active:scale-[0.98]",
+    style: {
+      background:
+        'radial-gradient(ellipse 60% 70% at 22% 28%, rgba(0,214,254,0.18) 0%, transparent 60%),' +
+        'radial-gradient(ellipse 60% 70% at 80% 78%, rgba(132,88,255,0.10) 0%, transparent 60%),' +
+        'linear-gradient(180deg, var(--card-base-soft-top) 0%, var(--card-base-soft-bot) 100%)',
+      border: '1px solid var(--brand-cyan-border)',
+      backdropFilter: 'blur(36px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(36px) saturate(180%)',
+      transition: 'transform 120ms cubic-bezier(.2,.8,.2,1)'
+    }
   },
-    /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2" },
-      /*#__PURE__*/React.createElement("div", { className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot", style: { boxShadow: '0 0 8px rgba(0,214,254,0.7)' } }),
-      /*#__PURE__*/React.createElement("span", { className: "sf text-[10px] font-bold tracking-[0.14em] uppercase text-halo-cyan" }, "YOUR DROP IS READY")
+    /*#__PURE__*/React.createElement("div", {
+      className: "relative z-10 px-4 pt-3 pb-2 flex items-center justify-between",
+      style: { borderBottom: '1px solid var(--hairline)' }
+    },
+      /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2" },
+        /*#__PURE__*/React.createElement("div", {
+          className: "w-1.5 h-1.5 rounded-full bg-halo-cyan anim-pulse-dot",
+          style: { boxShadow: '0 0 10px rgba(0,214,254,0.85)' }
+        }),
+        /*#__PURE__*/React.createElement("span", {
+          className: "sf text-[10px] font-bold tracking-[0.14em] uppercase",
+          style: { color: 'var(--brand-cyan-text)' }
+        }, "YOUR DROP IS READY")
+      ),
+      /*#__PURE__*/React.createElement("span", {
+        className: "sf text-[10px] font-bold tracking-[0.14em] uppercase",
+        style: { color: 'var(--brand-cyan-text)' }
+      }, "TAP \u203A")
     ),
-    /*#__PURE__*/React.createElement("span", { className: "sf text-[10px] font-bold tracking-[0.14em] uppercase text-white" }, "TAP \u203A")
-  ),
-  /*#__PURE__*/React.createElement("div", { className: "p-4 flex items-end justify-between" },
-    /*#__PURE__*/React.createElement("div", null,
-      /*#__PURE__*/React.createElement("div", { className: "sf-display text-[15px] font-bold tracking-[-0.01em] text-white leading-tight" }, game.home),
-      /*#__PURE__*/React.createElement("div", { className: "sf text-[11.5px] text-white/60 mt-0.5" }, "vs ", game.away)
+    /*#__PURE__*/React.createElement("div", { className: "relative z-10 p-4 flex items-end justify-between" },
+      /*#__PURE__*/React.createElement("div", null,
+        /*#__PURE__*/React.createElement("div", {
+          className: "sf-display text-[15px] font-bold tracking-[-0.01em] leading-tight",
+          style: { color: 'var(--text-primary)' }
+        }, game.home),
+        /*#__PURE__*/React.createElement("div", {
+          className: "sf text-[11.5px] mt-0.5",
+          style: { color: 'var(--text-secondary)' }
+        }, "vs ", game.away)
+      ),
+      /* Score + outcome chip \u2014 cyan W or L tag instead of just a giant
+         letter. Reads as a stat callout, not a flag. */
+      /*#__PURE__*/React.createElement("div", { className: "flex items-center gap-2" },
+        /*#__PURE__*/React.createElement("div", {
+          className: "sf-display text-[24px] font-bold tabular-nums leading-none",
+          style: { color: 'var(--text-primary)' }
+        },
+          game.scoreHome,
+          /*#__PURE__*/React.createElement("span", { style: { color: 'var(--text-faint)' } }, " \xB7 "),
+          game.scoreAway
+        ),
+        /*#__PURE__*/React.createElement("div", {
+          className: "sf text-[10px] tracking-[0.16em] uppercase font-bold px-1.5 py-0.5 squircle-sm",
+          style: {
+            background: winning ? 'var(--brand-cyan-soft)' : 'var(--hatch-grain)',
+            border: '1px solid ' + (winning ? 'var(--brand-cyan-border)' : 'var(--hairline-strong)'),
+            color: winning ? 'var(--brand-cyan-text)' : 'var(--text-tertiary)'
+          }
+        }, winning ? "+" + margin : "L")
+      )
     ),
-    /*#__PURE__*/React.createElement("div", { className: "sf-display text-[28px] font-bold tabular-nums leading-none text-halo-cyan", style: { textShadow: '0 0 16px rgba(0,214,254,0.5)' } }, "W")
-  ),
-  /*#__PURE__*/React.createElement("div", { className: "px-4 pb-4" },
-    /*#__PURE__*/React.createElement("div", { className: "relative h-[100px]" },
-      /*#__PURE__*/React.createElement("div", {
-        className: "absolute inset-x-12 top-3 h-[80px] lg-glass squircle-sm",
-        style: { transform: 'rotate(-5deg)' }
-      }),
-      /*#__PURE__*/React.createElement("div", {
-        className: "absolute inset-x-8 top-1.5 h-[90px] lg-glass-card squircle-sm",
-        style: { transform: 'rotate(-2deg)' }
-      }),
-      /*#__PURE__*/React.createElement("div", {
-        className: "absolute inset-x-4 top-0 h-[100px] lg-glass-strong squircle-sm flex items-center justify-center"
-      },
-        /*#__PURE__*/React.createElement("div", { className: "text-center" },
-          /*#__PURE__*/React.createElement("div", { className: "sf-display text-[26px] font-bold text-white leading-none" }, "8"),
-          /*#__PURE__*/React.createElement("span", { className: "sf text-[9.5px] tracking-[0.14em] font-bold uppercase text-white/65" }, "Moments")
+    /* Drop preview \u2014 stacked glass cards with an anticipation hover.
+       The whole stack subtly shifts and brightens on a 3s loop so the
+       card feels like it's vibrating with what's inside, not static. */
+    /*#__PURE__*/React.createElement("div", { className: "relative z-10 px-4 pb-4" },
+      /*#__PURE__*/React.createElement("div", { className: "relative h-[100px] lg-ready-stack" },
+        /*#__PURE__*/React.createElement("div", {
+          className: "absolute inset-x-12 top-3 h-[80px] lg-glass squircle-sm",
+          style: { transform: 'rotate(-5deg)' }
+        }),
+        /*#__PURE__*/React.createElement("div", {
+          className: "absolute inset-x-8 top-1.5 h-[90px] lg-glass-card squircle-sm",
+          style: { transform: 'rotate(-2deg)' }
+        }),
+        /*#__PURE__*/React.createElement("div", {
+          className: "absolute inset-x-4 top-0 h-[100px] lg-glass-strong squircle-sm flex items-center justify-between px-4",
+          style: { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.30), 0 8px 24px -8px rgba(0,214,254,0.35)' }
+        },
+          /* Left \u2014 moment count */
+          /*#__PURE__*/React.createElement("div", null,
+            /*#__PURE__*/React.createElement("div", {
+              className: "sf-display text-[26px] font-bold leading-none",
+              style: { color: 'var(--text-primary)' }
+            }, (game.momentsCount || 8)),
+            /*#__PURE__*/React.createElement("span", {
+              className: "sf text-[9.5px] tracking-[0.14em] font-bold uppercase mt-1 block",
+              style: { color: 'var(--text-tertiary)' }
+            }, "Moments")
+          ),
+          /* Right \u2014 stat callout (cyan, glowing) */
+          /*#__PURE__*/React.createElement("div", { className: "text-right" },
+            /*#__PURE__*/React.createElement("div", {
+              className: "sf-display text-[20px] font-bold tabular-nums leading-none",
+              style: {
+                color: 'var(--brand-cyan-text)',
+                textShadow: '0 0 12px rgba(0,214,254,0.45)'
+              }
+            }, "+", margin || 12, " PTS"),
+            /*#__PURE__*/React.createElement("span", {
+              className: "sf text-[9.5px] tracking-[0.14em] font-bold uppercase mt-1 block",
+              style: { color: 'var(--text-tertiary)' }
+            }, winning ? "Your night" : "Bright spots")
+          )
         )
       )
     )
-  )
-);
+  );
+};
 
 /* ===== STORYTELLING DROP ===== */
 const STORYTELLING_DROPS = {
@@ -11366,27 +11730,15 @@ const EventDetailScreen = ({
   dispatch
 }) => {
   const game = findGame(id) || SEED_GAMES[0];
-  const isGuest = s.persona === 'guest';
   const isUpcoming = game.status === 'upcoming';
   const isStarting = isUpcoming && game.kickoffInSec < 900; // <15min
   const isLive = game.status === 'live';
   const isEnded = game.status === 'ended' || game.status === 'just-ended';
   const [tab, setTab] = useState('full-game');
-  const [guestPrompt, setGuestPrompt] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const promptToWatch = () => {
-    setGuestPrompt({
-      action: 'watch_locked',
-      label: `watching ${game.home} vs ${game.away}`,
-      headline: `Sign in to watch ${game.home} live`,
-      body: "Live streams are for registered viewers. Create an account and we'll bring you back to this stream.",
-      returnScreen: { name: 'event', id: game.id },
-      payload: { id: game.id, name: `${game.home} vs ${game.away}` }
-    });
-  };
-  // Pre-roll ceremony for ended games not yet revealed (and not guest)
+  // Pre-roll ceremony for ended games not yet revealed
   useEffect(() => {
-    if (!isGuest && isEnded && !s.revealedGames[game.id]) {
+    if (isEnded && !s.revealedGames[game.id]) {
       const t = setTimeout(() => dispatch({
         type: 'PACK_REVEAL',
         gameId: game.id
@@ -11410,27 +11762,13 @@ const EventDetailScreen = ({
     style: {
       height: 220
     }
-  }, (isLive || isEnded) && !isGuest && /*#__PURE__*/React.createElement("div", {
+  }, (isLive || isEnded) && /*#__PURE__*/React.createElement("div", {
     className: "absolute inset-0 flex items-center justify-center"
   }, /*#__PURE__*/React.createElement("div", {
     className: "w-14 h-14 rounded-full border-[2px] border-black bg-white flex items-center justify-center"
   }, /*#__PURE__*/React.createElement("span", {
     className: "text-[18px] ml-0.5"
-  }, "\u25B6"))), (isLive || isEnded) && isGuest && /*#__PURE__*/React.createElement("div", {
-    className: "absolute inset-0 flex flex-col items-center justify-center bg-black/40"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "px-3 py-1.5 bg-white border-[1.5px] border-black mb-2 flex items-center gap-1.5"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "text-[12px]"
-  }, "\u{1F512}"), /*#__PURE__*/React.createElement(Mono, {
-    className: "text-[10px] tracking-widest uppercase font-bold"
-  }, "SIGN IN TO WATCH")), /*#__PURE__*/React.createElement("button", {
-    onClick: promptToWatch,
-    className: "px-4 py-2 border-[1.5px] border-black bg-black text-white font-mono text-[10px] tracking-[0.12em] uppercase font-bold"
-  }, "Create free account"), /*#__PURE__*/React.createElement(Caption, {
-    className: "!normal-case !tracking-normal mt-2 !text-white",
-    style: { fontSize: 10.5, letterSpacing: 0 }
-  }, "Phase 2 will replace this with the paywall")), /*#__PURE__*/React.createElement("div", {
+  }, "\u25B6"))), /*#__PURE__*/React.createElement("div", {
     className: "absolute top-3 left-3 right-3 flex items-center justify-between"
   }, isLive && /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-1.5 px-1.5 py-0.5 bg-red-600"
@@ -11481,11 +11819,11 @@ const EventDetailScreen = ({
   }, {
     key: 'highlights',
     label: 'Highlights',
-    show: !isGuest && isEnded
+    show: isEnded
   }, {
     key: 'player-hl',
     label: 'Player HL',
-    show: !isGuest && isEnded
+    show: isEnded
   }, {
     key: 'stats',
     label: 'Stats',
@@ -11507,11 +11845,7 @@ const EventDetailScreen = ({
   }), tab === 'stats' && /*#__PURE__*/React.createElement(EventTabStats, {
     game: game,
     dispatch: dispatch
-  })), guestPrompt && /*#__PURE__*/React.createElement(GuestRegisterSheet, {
-    intent: guestPrompt,
-    onClose: () => setGuestPrompt(null),
-    dispatch: dispatch
-  }), shareOpen && /*#__PURE__*/React.createElement(ShareSheet, {
+  })), shareOpen && /*#__PURE__*/React.createElement(ShareSheet, {
     title: `${game.home} vs ${game.away}`,
     subtitle: `BASKETBALL · ${game.venue || 'Eastside Gym'}`,
     url: `halo.app/events/${game.id}`,
@@ -11916,7 +12250,6 @@ const AthleteProfileScreen = ({
   const moments = SEED_MOMENTS.filter(m => id === 'r1' ? m.personId === 'self' : false).slice(0, 6);
   const [tab, setTab] = useState('profile');
   const [followed, setFollowed] = useState(s.followedPlayers.includes(player.id));
-  const [guestPrompt, setGuestPrompt] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
   const defaultBio = player.name === 'Tal Weiss' ? 'Crafty shooting guard with a smooth pull-up. Coach Miles trusts him in late-game possessions.' : 'Versatile player on Varsity.';
   const [bioText, setBioText] = useState(defaultBio);
@@ -11924,17 +12257,6 @@ const AthleteProfileScreen = ({
   const [bioDraft, setBioDraft] = useState(defaultBio);
   const isSelf = player.id === 'r1';
   const onFollowClick = () => {
-    if (s.persona === 'guest') {
-      setGuestPrompt({
-        action: 'follow_player',
-        label: `following ${player.name}`,
-        headline: `Follow ${player.name} on your account`,
-        body: "Guests can browse, but follows live on your account so you can see your team across devices.",
-        returnScreen: { name: 'athlete', id: player.id },
-        payload: { id: player.id, name: player.name }
-      });
-      return;
-    }
     setFollowed(v => !v);
   };
   return /*#__PURE__*/React.createElement("div", {
@@ -12272,11 +12594,6 @@ const AthleteProfileScreen = ({
       )
     ),
     /* === Modals === */
-    guestPrompt && /*#__PURE__*/React.createElement(GuestRegisterSheet, {
-      intent: guestPrompt,
-      onClose: () => setGuestPrompt(null),
-      dispatch: dispatch
-    }),
     shareOpen && /*#__PURE__*/React.createElement(ShareSheet, {
       title: player.name,
       subtitle: `${player.position} \u00b7 Varsity`,
